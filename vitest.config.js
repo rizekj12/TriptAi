@@ -9,7 +9,7 @@ export default defineConfig({
     // Node by default (server and shared code). React component tests opt into a browser
     // environment with a `// @vitest-environment jsdom` comment at the top of the file.
     environment: "node",
-    include: ["{src,server,shared}/**/*.test.{js,jsx}"],
+    include: ["{src,server,shared,supabase}/**/*.test.{js,jsx}"],
     setupFiles: ["./src/test/setup.js"],
     // Placeholder Supabase settings. Importing src/utils/supabase.js creates a client, which
     // throws without a URL; CI has no .env, and tests should never reach the real project anyway.
