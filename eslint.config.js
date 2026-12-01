@@ -34,7 +34,7 @@ export default [
 
   // Server, shared code and tooling (Node)
   {
-    files: ["server/**/*.js", "shared/**/*.js", "*.config.{js,cjs}"],
+    files: ["server/**/*.js", "shared/**/*.js", "supabase/**/*.js", "scripts/**/*.{js,mjs}", "*.config.{js,cjs}"],
     languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.node },
   },
   { files: ["**/*.cjs"], languageOptions: { sourceType: "commonjs" } },
