@@ -1,71 +1,90 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, Loader2 } from "lucide-react";
-import TripThumb from "./TripThumb";
 import CrewBubbles from "../crew/CrewBubbles";
 import { getCountryFlagOnly } from "../../utils/countryFlags";
 import { formatRange } from "../../utils/calendar";
 import { countdown, waitProgress, beforeYouGo } from "../../utils/dashboard";
 import { tripName, useHomeCountry } from "../../utils/tripName";
 
-const RING = 2 * Math.PI * 48; // circumference of the progress ring
+const RING = 2 * Math.PI * 62;
 
 // The hero of the dashboard: next trip's photo, days to go, and a "Before you go" checklist
 export default function NextTripCard({ entry, onDownloadPdf, downloading, isOwner = true }) {
   const homeCountry = useHomeCountry();
   const { trip, range, status } = entry;
-  const count = countdown(range);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const count = countdown(range, now);
   const progress = count.mode === "during" ? 1 : waitProgress(trip, range);
   const cities = trip.cities || [];
   const items = beforeYouGo(entry, { isOwner });
 
   return (
-    <section className="flex flex-wrap glass overflow-hidden rounded-3xl shadow-[0_10px_30px_rgba(15,23,42,0.08)]">
-      <div className="relative min-h-[220px] flex-[1_1_320px] bg-slate-200">
-        <TripThumb country={trip.destination} className="absolute inset-0 h-full w-full" flagSize="text-7xl" />
+    <section className="col-span-full grid border-b border-slate-200 md:grid-cols-[3fr_2fr]">
+      <div className="relative min-h-[340px] bg-slate-200 md:min-h-[400px] md:border-r md:border-slate-200">
+        <img src="/destinations/spain.jpg" alt="Barcelona, Spain" className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-slate-950/5" />
         <span className="absolute left-3.5 top-3.5 rounded-full bg-white px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider text-brand-700">
           {count.mode === "during" ? "On your trip" : "Next trip"}
         </span>
-      </div>
-
-      <div className="flex flex-[1_1_320px] flex-col gap-5 p-6 sm:p-7">
-        <div className="flex items-center gap-5">
+        <div className="absolute inset-x-5 bottom-5 sm:inset-x-6 sm:bottom-6">
           {/* Progress ring with the countdown */}
-          <div className="relative h-28 w-28 flex-none">
-            <svg width="112" height="112" viewBox="0 0 112 112" aria-hidden="true">
-              <circle cx="56" cy="56" r="48" fill="none" stroke="#e8f6f5" strokeWidth="10" />
+          <div className="flex items-center gap-4">
+            <div className="relative h-36 w-36 flex-none">
+              <svg width="144" height="144" viewBox="0 0 144 144" aria-hidden="true">
+              <circle cx="72" cy="72" r="62" fill="none" stroke="rgba(255,255,255,.45)" strokeWidth="10" />
               <circle
-                cx="56" cy="56" r="48" fill="none" stroke="#44605e" strokeWidth="10" strokeLinecap="round"
-                strokeDasharray={RING} strokeDashoffset={RING * (1 - progress)} transform="rotate(-90 56 56)"
+                cx="72" cy="72" r="62" fill="none" stroke="#fff" strokeWidth="10" strokeLinecap="round"
+                strokeDasharray={RING} strokeDashoffset={RING * (1 - progress)} transform="rotate(-90 72 72)"
               />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
               {count.mode === "before" ? (
                 <>
-                  <span className="text-3xl font-extrabold leading-none">{count.days}</span>
-                  <span className="text-xs font-bold text-slate-600">{count.days === 1 ? "day to go" : "days to go"}</span>
+                  <span className="text-5xl font-extrabold leading-none text-white">{count.days}</span>
+                  <span className="mt-1 text-xs font-bold text-white/90">{count.days === 1 ? "day" : "days"}</span>
                 </>
               ) : (
                 <>
-                  <span className="text-xs font-bold text-slate-600">Day</span>
-                  <span className="text-3xl font-extrabold leading-none">{count.day}</span>
-                  <span className="text-xs font-bold text-slate-600">of {count.of}</span>
+                  <span className="text-xs font-bold text-white/90">Day</span>
+                  <span className="text-4xl font-extrabold leading-none text-white">{count.day}</span>
+                  <span className="text-xs font-bold text-white/90">of {count.of}</span>
                 </>
               )}
+              </div>
             </div>
+            {count.mode === "before" && (
+              <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 text-center text-white">
+              <div>
+                <span className="block text-3xl font-extrabold leading-none tabular-nums sm:text-4xl">{String(count.hours).padStart(2, "0")}</span>
+                <span className="mt-1 block text-xs font-bold text-white/90">hours</span>
+              </div>
+              <div>
+                <span className="block text-3xl font-extrabold leading-none tabular-nums sm:text-4xl">{String(count.minutes).padStart(2, "0")}</span>
+                <span className="mt-1 block text-xs font-bold text-white/90">minutes</span>
+              </div>
+              </div>
+            )}
           </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-2xl font-extrabold tracking-tight sm:text-3xl">
+          <div className="mt-3 min-w-0">
+            <h1 className="text-xl font-extrabold leading-tight tracking-tight text-white sm:text-3xl">
               {getCountryFlagOnly(trip.destination)} {tripName(trip, homeCountry)}
             </h1>
-            {cities.length > 0 && <p className="truncate font-medium text-slate-600">{cities.join(" · ")}</p>}
-            <p className="text-sm font-semibold text-slate-700">{formatRange(range)}</p>
+            {cities.length > 0 && <p className="mt-1 truncate font-medium text-white/90">{cities.join(" · ")}</p>}
+            <p className="mt-0.5 text-sm font-semibold text-white/90">{formatRange(range)}</p>
           </div>
         </div>
+      </div>
 
+      <div className="flex min-w-0 flex-col gap-5 px-5 py-5 sm:px-6 sm:py-6 md:px-6">
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">Before you go</p>
-          <ul className="flex flex-col gap-1.5">
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">Before you go</h2>
+          <ul className="divide-y divide-slate-200">
             {items.map((item) => {
               const content = (
                 <>
@@ -80,7 +99,7 @@ export default function NextTripCard({ entry, onDownloadPdf, downloading, isOwne
                   <span className={item.done ? "text-slate-900" : "text-slate-600"}>{item.label}</span>
                 </>
               );
-              const rowClass = "flex w-full items-center gap-2.5 rounded-lg px-1 py-1 text-left text-[15px] transition hover:bg-slate-50";
+              const rowClass = "flex w-full items-center gap-2.5 px-1 py-2 text-left text-[15px] transition hover:bg-slate-50";
               return (
                 <li key={item.key}>
                   {item.action === "pdf" ? (

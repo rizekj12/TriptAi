@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Itinerary page (Design A): every day in a strip, arrows, previous/next, and the URL
 import { describe, test, expect, vi, beforeAll, afterAll } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
 vi.mock("../../hooks/useTrips", () => ({
@@ -73,24 +73,44 @@ describe("TripView", () => {
     expect(screen.getByText("Hotel Sakura")).toBeInTheDocument();
   });
 
-  test("the arrows move between days and stop at the ends", () => {
+  test("shows the itinerary before the map and has no bottom day navigation", () => {
+    renderAt();
+    const itineraryRegion = screen.getByRole("region", { name: "Day itinerary" });
+    const mapRegion = screen.getByRole("region", { name: "Day map" });
+    const tabs = screen.getByRole("navigation", { name: "Trip sections" });
+    expect(within(tabs).getAllByRole("button").map((button) => button.textContent.trim())).toEqual([
+      "Itinerary",
+      "Local events",
+      "Food spots",
+      "Reservations",
+      "Photos",
+      "Travel crew",
+    ]);
+    const dayStrip = screen.getByRole("navigation", { name: "Days" });
+    expect(tabs.compareDocumentPosition(dayStrip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(itineraryRegion.contains(dayStrip)).toBe(true);
+    expect(itineraryRegion.compareDocumentPosition(mapRegion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Previous and next day" })).toBeNull();
+  });
+
+  test("the arrows move between days and stop at the ends", async () => {
     renderAt();
     expect(days().getByRole("button", { name: "Previous day" })).toBeDisabled();
     fireEvent.click(days().getByRole("button", { name: "Next day" }));
-    expect(dayHeading()).toHaveTextContent("Shibuya and Harajuku");
+    await waitFor(() => expect(dayHeading()).toHaveTextContent("Shibuya and Harajuku"));
     expect(location.search).toBe("?day=2");
     fireEvent.click(days().getByRole("button", { name: "Next day" }));
-    expect(dayHeading()).toHaveTextContent("Bullet train to Kyoto");
+    await waitFor(() => expect(dayHeading()).toHaveTextContent("Bullet train to Kyoto"));
     expect(screen.getByText(/Day 3 of 3 · Wed, Apr 3 · Kyoto/)).toBeInTheDocument();
     expect(days().getByRole("button", { name: "Next day" })).toBeDisabled();
   });
 
-  test("tapping a day chip, and the previous/next cards, change the day", () => {
+  test("tapping a day chip and the top arrows change the day", async () => {
     renderAt();
     fireEvent.click(days().getByRole("button", { name: /Day 3, Wed, Apr 3, Kyoto/ }));
-    expect(dayHeading()).toHaveTextContent("Bullet train to Kyoto");
-    fireEvent.click(screen.getByRole("button", { name: /Previous · Day 2/ }));
-    expect(dayHeading()).toHaveTextContent("Shibuya and Harajuku");
+    await waitFor(() => expect(dayHeading()).toHaveTextContent("Bullet train to Kyoto"));
+    fireEvent.click(days().getByRole("button", { name: "Previous day" }));
+    await waitFor(() => expect(dayHeading()).toHaveTextContent("Shibuya and Harajuku"));
   });
 
   describe("opening during the trip", () => {
@@ -118,14 +138,14 @@ describe("TripView", () => {
       expect(dayHeading()).toHaveTextContent("Arrival in Asakusa");
     });
 
-    test("a day in the link wins, and you can still go back to day 1", () => {
+    test("a day in the link wins, and you can still go back to day 1", async () => {
       on(2030, 4, 2);
       const { unmount } = renderAt("/trip/t1?day=3");
       expect(dayHeading()).toHaveTextContent("Bullet train to Kyoto");
       unmount();
       renderAt();
       fireEvent.click(screen.getByRole("button", { name: "Previous day" }));
-      expect(dayHeading()).toHaveTextContent("Arrival in Asakusa");
+      await waitFor(() => expect(dayHeading()).toHaveTextContent("Arrival in Asakusa"));
       expect(location.search).toBe("?day=1");
     });
   });
@@ -135,26 +155,38 @@ describe("TripView", () => {
     expect(dayHeading()).toHaveTextContent("Shibuya and Harajuku");
   });
 
-  test("section tabs are always visible and switch panels", () => {
+  test("section tabs are always visible and switch panels", async () => {
     renderAt();
     fireEvent.click(screen.getByRole("button", { name: "Food spots" }));
-    expect(screen.getByText("Food panel")).toBeInTheDocument();
+    expect(await screen.findByText("Food panel")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Trip map" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Trip section" })).toHaveClass("md:col-span-2");
+    expect(screen.getByRole("navigation", { name: "Days" })).toBeInTheDocument();
     expect(location.search).toBe("?section=food");
     fireEvent.click(screen.getByRole("button", { name: "Itinerary" }));
-    expect(dayHeading()).toHaveTextContent("Arrival in Asakusa");
+    await waitFor(() => expect(dayHeading()).toHaveTextContent("Arrival in Asakusa"));
   });
 
-  test("the Photos tab opens the shared album with the trip's days", () => {
+  test("the Photos tab opens the shared album with the trip's days", async () => {
     renderAt("/trip/t1", "guest");
     fireEvent.click(screen.getByRole("button", { name: "Photos" }));
-    expect(screen.getByText("Photos panel (3 days)")).toBeInTheDocument();
+    expect(await screen.findByText("Photos panel (3 days)")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Trip section" })).toHaveClass("md:col-span-5");
+    expect(screen.queryByRole("navigation", { name: "Days" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Trip map" })).toBeNull();
     expect(location.search).toBe("?section=photos");
+    fireEvent.click(screen.getByRole("button", { name: "Travel crew" }));
+    expect(await screen.findByText("Crew panel")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Trip section" })).toHaveClass("md:col-span-5");
+    expect(screen.queryByRole("navigation", { name: "Days" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Trip map" })).toBeNull();
   });
 
-  test("partners and guests get their own reservations tab and no organizer panel", () => {
+  test("partners and guests get their own reservations tab and no organizer panel", async () => {
     renderAt("/trip/t1?section=reservations", "member");
     expect(screen.getByRole("button", { name: "My reservations" })).toBeInTheDocument();
-    expect(screen.getByText("My reservations panel")).toBeInTheDocument();
+    expect(await screen.findByText("My reservations panel")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Trip map" })).toBeInTheDocument();
     expect(screen.queryByText("Reservations panel")).toBeNull();
   });
 
@@ -165,11 +197,11 @@ describe("TripView", () => {
     auth.user = { id: "me" };
   });
 
-  test("swiping the plan changes day", () => {
+  test("swiping the plan changes day", async () => {
     renderAt();
-    const plan = screen.getByRole("heading", { name: "The plan" }).closest("div.md\\:col-span-2");
+    const plan = screen.getByRole("heading", { name: "The plan" }).closest('[aria-label="Day itinerary"]');
     fireEvent.touchStart(plan, { touches: [{ clientX: 300, clientY: 100 }] });
     fireEvent.touchEnd(plan, { changedTouches: [{ clientX: 150, clientY: 110 }] });
-    expect(dayHeading()).toHaveTextContent("Shibuya and Harajuku");
+    await waitFor(() => expect(dayHeading()).toHaveTextContent("Shibuya and Harajuku"));
   });
 });

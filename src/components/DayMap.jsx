@@ -74,7 +74,7 @@ function FitBounds({ items }) {
 // A stop's pin shows its `number` if set (to match a list), otherwise its position.
 // clickable: false turns off the details popup on pin click (the hover tooltip stays).
 // heightClass: Tailwind height classes for the map (responsive ones welcome).
-export default function DayMap({ items = [], clickable = true, heightClass = "h-72" }) {
+export default function DayMap({ items = [], clickable = true, heightClass = "h-72", edgeToEdge = false }) {
   const [active, setActive] = useState(null);
 
   const spots = useMemo(
@@ -97,11 +97,11 @@ export default function DayMap({ items = [], clickable = true, heightClass = "h-
 
   return (
     // Without popups, show the map's grab cursor on pins instead of a pointer
-    <div className={clickable ? "relative" : "relative [&_.leaflet-marker-icon]:cursor-grab"}>
+    <div className={`${edgeToEdge ? "relative h-full" : "relative"} ${clickable ? "" : "[&_.leaflet-marker-icon]:cursor-grab"}`}>
       <MapContainer
         center={WORLD_CENTER}
         zoom={2}
-        className={`${heightClass} w-full rounded-2xl shadow-xl ring-1 ring-black/10`}
+        className={`${heightClass} w-full ${edgeToEdge ? "" : "rounded-2xl shadow-xl ring-1 ring-black/10"}`}
         scrollWheelZoom={false}
       >
         <TileLayer

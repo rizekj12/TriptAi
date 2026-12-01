@@ -258,7 +258,7 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
                             title={GROUP_TITLES[p.group]}
                             className={`h-2.5 flex-1 overflow-hidden rounded-full transition-colors ${p.group === current.group ? 'bg-white' : 'bg-white/55'}`}
                         >
-                            <div className="h-full rounded-full bg-[#ff9f16] transition-[width] duration-500 ease-out" style={{ width: `${(p.done / p.total) * 100}%` }} />
+                            <div className="h-full rounded-full bg-brand-600 transition-[width] duration-500 ease-out" style={{ width: `${(p.done / p.total) * 100}%` }} />
                         </div>
                     ))}
                 </div>

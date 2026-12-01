@@ -4,7 +4,7 @@ import EventModal from "./EventModal";
 import EventImage from "./EventImage";
 import { useRefreshEvents } from "../hooks/useTrips";
 
-const card = "glass rounded-3xl p-5 shadow-[0_6px_20px_rgba(15,23,42,0.06)] sm:p-6";
+const divider = "border-b border-slate-300 py-5";
 
 // Local events during the trip. Since issue #36 they're real listings from Ticketmaster
 // (`source` "ticketmaster"); trips made earlier have AI-suggested events (no source), shown
@@ -29,13 +29,15 @@ export default function EventsPanel({ tripId, events = [], source, checkedAt, ci
 
   return (
     <>
-      <section className={card} aria-labelledby="events-title">
-        <h2 id="events-title" className="text-[22px] font-extrabold">Local events</h2>
-        <p className="mt-1 text-sm text-slate-600">Happening while you're there</p>
+      <section aria-labelledby="events-title">
+        <div className={divider}>
+          <h2 id="events-title" className="text-lg font-extrabold">Local events</h2>
+          <p className="mt-1 text-sm text-slate-600">Happening while you're there</p>
+        </div>
 
         {/* Where these came from */}
         {live ? (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-700">
+          <div className={`${divider} flex flex-wrap items-center justify-between gap-3 text-sm text-slate-700`}>
             <span className="flex items-center gap-2">
               <Ticket size={16} className="text-orchid-700" aria-hidden="true" />
               Live listings from Ticketmaster{checked && ` · checked ${checked}`}
@@ -43,7 +45,7 @@ export default function EventsPanel({ tripId, events = [], source, checkedAt, ci
             {refreshButton("Refresh")}
           </div>
         ) : source === "unavailable" ? (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-700">
+          <div className={`${divider} flex flex-wrap items-center justify-between gap-3 text-sm text-slate-700`}>
             <span className="flex items-center gap-2">
               <Info size={16} aria-hidden="true" />
               Event listings weren't available when this trip was made.
@@ -52,7 +54,7 @@ export default function EventsPanel({ tripId, events = [], source, checkedAt, ci
           </div>
         ) : (
           events.length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-mango-50 px-4 py-3 text-sm text-mango-900">
+            <div className={`${divider} flex flex-wrap items-center justify-between gap-3 text-sm text-mango-900`}>
               <span className="flex items-start gap-2">
                 <Sparkles size={16} className="mt-0.5 flex-none" aria-hidden="true" />
                 Suggested by AI when this trip was made. Dates and details may be wrong, so check before you go.
@@ -64,12 +66,12 @@ export default function EventsPanel({ tripId, events = [], source, checkedAt, ci
         {refresh.isError && <p className="mt-2 text-sm text-red-600">{refresh.error.message}</p>}
 
         {events.length > 0 && (
-          <ul className="mt-4 space-y-3">
+          <ul>
             {events.map((event) => (
               <li key={event.id}>
                 <button
                   onClick={() => setSelectedEvent(event)}
-                  className="group flex w-full gap-4 rounded-2xl border-2 border-slate-100 p-3 text-left transition hover:border-orchid-200"
+                  className="group flex w-full gap-4 border-b border-slate-300 py-5 text-left transition hover:bg-slate-50"
                 >
                   <span className="h-20 w-20 flex-none overflow-hidden rounded-xl">
                     <EventImage event={event} />
@@ -102,7 +104,7 @@ export default function EventsPanel({ tripId, events = [], source, checkedAt, ci
         )}
 
         {events.length === 0 && (
-          <div className="py-10 text-center">
+          <div className={`${divider} text-center`}>
             <Calendar size={40} className="mx-auto mb-3 text-slate-300" aria-hidden="true" />
             <p className="font-bold text-slate-800">
               {live ? "No ticketed events found for your dates" : "No events yet"}
@@ -117,7 +119,7 @@ export default function EventsPanel({ tripId, events = [], source, checkedAt, ci
         )}
 
         {live && events.length > 0 && (
-          <p className="mt-4 text-xs text-slate-500">Event details and tickets from Ticketmaster. Check the listing before you go.</p>
+          <p className={`${divider} text-xs text-slate-500`}>Event details and tickets from Ticketmaster. Check the listing before you go.</p>
         )}
       </section>
 

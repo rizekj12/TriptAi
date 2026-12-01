@@ -1,6 +1,6 @@
 // Everything the dashboard derives from the user's trips
 import { tripStatus } from "./trips";
-import { tripRange, todayIso, daysBetween } from "./calendar";
+import { tripRange, todayIso, toIso, daysBetween } from "./calendar";
 import { getHotels } from "./reservations";
 
 // Splits trips into upcoming (not over yet: drafts and undated trips included), soonest
@@ -18,9 +18,20 @@ export function describeTrips(trips, today = todayIso()) {
   return { upcoming, past, next };
 }
 
-// Countdown for a trip: { mode: "before", days } or { mode: "during", day, of }
-export function countdown(range, today = todayIso()) {
-  if (range.start > today) return { mode: "before", days: daysBetween(today, range.start) };
+// Countdown to local midnight on the trip's start date, then the current trip day.
+export function countdown(range, now = new Date()) {
+  const startsAt = new Date(`${range.start}T00:00:00`);
+  const remainingMs = startsAt.getTime() - now.getTime();
+  if (remainingMs > 0) {
+    const remainingMinutes = Math.ceil(remainingMs / 60_000);
+    return {
+      mode: "before",
+      days: Math.floor(remainingMinutes / (24 * 60)),
+      hours: Math.floor((remainingMinutes % (24 * 60)) / 60),
+      minutes: remainingMinutes % 60,
+    };
+  }
+  const today = toIso(now);
   return {
     mode: "during",
     day: daysBetween(range.start, today) + 1,

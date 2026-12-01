@@ -7,10 +7,8 @@ import { formatRange } from "../../utils/calendar";
 import { getCountryFlagOnly } from "../../utils/countryFlags";
 import { placeName, useHomeCountry } from "../../utils/tripName";
 
-// Navy trip header: back link, travelers and actions, the trip's name and dates, and the
-// section tabs (always visible, so nothing is hidden behind a menu). Scrolls away on phones;
-// the day strip below it stays pinned.
-export default function TripHeader({ tripId, formData, days, viewer, crew, sections, section, onSection, pdf }) {
+// Trip overview: back link, travelers and actions, the trip's name, and dates.
+export default function TripHeader({ tripId, formData, days, viewer, crew, pdf }) {
   const country = formData.country || "Your trip";
   const cities = (formData.cities || []).map((c) => c.name).filter(Boolean);
   // Its cities when the trip is in the viewer's own country ("3 days in New York")
@@ -18,9 +16,15 @@ export default function TripHeader({ tripId, formData, days, viewer, crew, secti
   const range = days[0]?.iso ? { start: days[0].iso, end: days[days.length - 1].iso } : null;
 
   return (
-    <header className="glass-strong border-b border-white/60 text-slate-900">
-      <div className="mx-auto max-w-6xl px-4 pt-3 sm:px-6 sm:pt-4">
-        <div className="flex items-center justify-between gap-3">
+    <header
+      className="sticky top-0 z-40 border-b border-slate-200 bg-brand-200 bg-cover bg-center text-slate-900"
+      style={{
+        backgroundImage:
+          "linear-gradient(rgba(205, 234, 232, 0.58), rgba(205, 234, 232, 0.58)), url('/destinations/spain.jpg')",
+      }}
+    >
+      <div className="w-full px-4 py-2 sm:px-6 md:px-8">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:gap-3">
           {viewer === "guest" ? (
             <Link to="/" className="flex items-center" aria-label="TriptAi home">
               <Logo markClassName="h-9 w-9" textClassName="text-xl" />
@@ -34,6 +38,23 @@ export default function TripHeader({ tripId, formData, days, viewer, crew, secti
               Dashboard
             </Link>
           )}
+
+          <div className="min-w-0 text-center">
+            {cities.length > 0 && (
+              <p className="truncate text-[9px] font-bold uppercase tracking-[0.1em] text-brand-700 sm:text-xs sm:tracking-[0.14em]">
+                {getCountryFlagOnly(country)} {country} · {cities.join(" & ")}
+              </p>
+            )}
+            <h1 className="mt-0.5 truncate text-[17px] font-extrabold leading-tight tracking-tight text-brand-800 sm:text-2xl md:text-3xl lg:text-4xl">
+              {days.length} days in {name}
+            </h1>
+            {range && (
+              <p className="mt-0.5 truncate text-[10px] text-slate-600 sm:text-sm">
+                {formatRange(range)} · {days.length} day{days.length === 1 ? "" : "s"}
+                {cities.length > 1 && ` · ${cities.length} cities`}
+              </p>
+            )}
+          </div>
 
           <div className="flex items-center gap-2">
             <CrewBubbles tripId={tripId} destination={name} crew={crew} tone="light" />
@@ -56,39 +77,26 @@ export default function TripHeader({ tripId, formData, days, viewer, crew, secti
           </div>
         </div>
         {pdf.error && <p className="mt-2 rounded-lg bg-red-500/90 px-3 py-1.5 text-sm text-white">{pdf.error}</p>}
-
-        <div className="mt-3 sm:mt-4">
-          {cities.length > 0 && (
-            <p className="truncate text-xs font-bold uppercase tracking-[0.14em] text-brand-600">
-              {getCountryFlagOnly(country)} {country} · {cities.join(" & ")}
-            </p>
-          )}
-          <h1 className="mt-1 text-[26px] font-extrabold leading-tight tracking-tight text-brand-800 sm:text-4xl">
-            {days.length} days in {name}
-          </h1>
-          {range && (
-            <p className="mt-1 text-sm text-slate-500 sm:text-[15px]">
-              {formatRange(range)} · {days.length} day{days.length === 1 ? "" : "s"}
-              {cities.length > 1 && ` · ${cities.length} cities`}
-            </p>
-          )}
-        </div>
-
-        <nav aria-label="Trip sections" className="-mx-4 mt-3 flex gap-1 overflow-x-auto px-2 sm:mx-0 sm:px-0">
-          {sections.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => onSection(s.id)}
-              aria-current={section === s.id ? "page" : undefined}
-              className={`min-h-[44px] whitespace-nowrap border-b-[3px] px-3 text-[15px] font-bold transition sm:px-4 ${
-                section === s.id ? "border-coral-500 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-900"
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
-        </nav>
       </div>
     </header>
+  );
+}
+
+export function TripSectionTabs({ sections, section, onSection }) {
+  return (
+    <nav aria-label="Trip sections" className="flex flex-wrap gap-1 border-b border-slate-300">
+      {sections.map((s) => (
+        <button
+          key={s.id}
+          onClick={() => onSection(s.id)}
+          aria-current={section === s.id ? "page" : undefined}
+          className={`min-h-[44px] whitespace-nowrap border-b-[3px] px-3 text-[15px] font-bold transition sm:px-4 ${
+            section === s.id ? "border-coral-500 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-900"
+          }`}
+        >
+          {s.label}
+        </button>
+      ))}
+    </nav>
   );
 }

@@ -6,7 +6,6 @@ import InviteModal from "./InviteModal";
 import { useCrew, useRemoveCrewMember, useAnswerJoinRequest } from "../../hooks/useCrew";
 import { useSavedTravelers, useSaveCrewMember } from "../../hooks/useProfile";
 import { useSetCrewRole } from "../../hooks/useCollab";
-import { theme } from "../../utils/theme";
 
 const ROLE_LABEL = { owner: "Organizer", editor: "Editor", member: "Member", guest: "Guest" };
 const ROLE_STYLE = {
@@ -43,11 +42,11 @@ export default function CrewPanel({ tripId, destination, crew: given }) {
     remove.mutate(person.id, { onSuccess: () => navigate("/") });
 
   return (
-    <div className={`mx-auto max-w-2xl rounded-2xl p-6 shadow-xl ${theme.card}`}>
-      <div className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl p-4 ${theme.header}`}>
+    <div className="w-full">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-300 py-5">
         <div>
-          <h2 className="text-2xl font-semibold">Travel Crew</h2>
-          <p className="mt-1 text-sm opacity-80">
+          <h2 className="text-lg font-extrabold">Travel crew</h2>
+          <p className="mt-1 text-sm text-slate-600">
             Who's coming on this trip
             {isOwner && spotsLeft != null && ` · ${spotsLeft} spot${spotsLeft === 1 ? "" : "s"} left`}
           </p>
@@ -64,21 +63,21 @@ export default function CrewPanel({ tripId, destination, crew: given }) {
       </div>
 
       {crew.isLoading && (
-        <div className="py-8 text-center text-gray-500">
+        <div className="border-b border-slate-300 py-5 text-gray-500">
           <Loader2 className="mx-auto animate-spin" />
         </div>
       )}
-      {crew.isError && <p className="py-6 text-center text-sm text-red-600">{crew.error.message}</p>}
+      {crew.isError && <p className="border-b border-slate-300 py-5 text-sm text-red-600">{crew.error.message}</p>}
 
       {isOwner && pending.length > 0 && (
-        <div className="mb-5 rounded-xl border-2 border-mango-200 bg-mango-50 p-3">
+        <div className="border-b border-slate-300 py-5">
           <h3 className="mb-2 flex items-center gap-1.5 text-sm font-bold text-mango-900">
             <Hourglass size={15} />
             Waiting for your approval
           </h3>
-          <ul className="space-y-2">
+          <ul>
             {pending.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-lg bg-white/60 p-3">
+              <li key={p.id} className="flex flex-wrap items-center gap-3 border-b border-slate-300 py-4 last:border-b-0">
                 <CrewAvatar person={p} size="h-10 w-10" textSize="text-sm" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold text-gray-900">{p.name}</span>
@@ -113,11 +112,11 @@ export default function CrewPanel({ tripId, destination, crew: given }) {
         </div>
       )}
 
-      <ul className="space-y-2">
+      <ul>
         {people.map((p) => {
           const saved = p.email && savedEmails.has(p.email.toLowerCase());
           return (
-            <li key={p.id} className={`rounded-xl p-3 ${theme.sub}`}>
+            <li key={p.id} className="border-b border-slate-300 py-4 last:border-b-0">
               <div className="flex items-center gap-3">
                 <CrewAvatar person={p} size="h-11 w-11" textSize="text-sm" />
                 <span className="min-w-0 flex-1">
@@ -182,7 +181,7 @@ export default function CrewPanel({ tripId, destination, crew: given }) {
               )}
               {/* Shared by the member for this trip (organizer only, around the trip dates) */}
               {p.emergency && (
-                <div className="ml-14 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-coral-50 px-3 py-2 text-xs text-coral-900">
+                <div className="ml-14 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-xs text-coral-900">
                   <Phone size={13} aria-hidden="true" />
                   <span className="font-semibold">Emergency contact:</span>
                   <span>
@@ -198,7 +197,7 @@ export default function CrewPanel({ tripId, destination, crew: given }) {
       </ul>
 
       {isOwner && people.length === 1 && (
-        <p className="mt-4 rounded-xl border-2 border-dashed border-gray-200 px-4 py-5 text-center text-sm text-gray-600">
+        <p className="border-b border-slate-300 py-5 text-sm text-gray-600">
           Traveling with friends? Invite them to see the itinerary. Friends without an account can join as a guest.
         </p>
       )}
