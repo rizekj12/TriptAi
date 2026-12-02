@@ -7,22 +7,38 @@ import ProfileMenu from "./ProfileMenu";
 import NotificationBell from "./notifications/NotificationBell";
 import NavSquiggle from "./NavSquiggle";
 
-// Site header (white bar): TriptAi logo (links home) on the left; country setting,
+// Near-white clouds like the sign-in screen's, drawn with the cloud artwork as a mask
+const cloudStyle = {
+  WebkitMaskImage: "url(/illustrations/cloud.png)",
+  maskImage: "url(/illustrations/cloud.png)",
+  WebkitMaskSize: "contain",
+  maskSize: "contain",
+  WebkitMaskRepeat: "no-repeat",
+  maskRepeat: "no-repeat",
+  backgroundColor: "#e8f6f5",
+};
+
+// Site header (white bar; on the dashboard a light aqua sky with clouds): TriptAi logo (links home) on the left; country setting,
 // calendar, notifications and profile on the right. On phones the calendar and notifications live in the bottom tab bar.
 export default function AppHeader({ sticky = false, quizStyle = false }) {
   const headerClassName = quizStyle
-    ? "sticky top-0 z-30 isolate text-white"
+    ? "sticky top-0 z-30 isolate border-b-2 border-brand-100 bg-page"
     : `${sticky ? "sticky top-0" : "relative"} z-20 glass-strong border-b border-white/60 text-slate-900 shadow-sm`;
 
   return (
     <header className={headerClassName}>
       {quizStyle && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[76px] bg-white sm:h-[88px]"
-        />
+        // Clouds drifting across the bar, clipped to it (menus still open below the header).
+        // One sits right behind the logo; the others float in the middle and off the right edge.
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+          <div className="relative h-full">
+            <div className="cloud-drift absolute -left-4 top-1/2 aspect-[1200/756] w-[11rem] -translate-y-[42%] sm:left-0 sm:w-[12rem]" style={cloudStyle} />
+          </div>
+          <div className="cloud-drift cloud-drift-alt absolute left-[46%] top-[18%] hidden aspect-[1200/756] w-[7rem] opacity-80 md:block" style={cloudStyle} />
+          <div className="cloud-drift cloud-drift-alt absolute -right-10 -top-6 aspect-[1200/756] w-[10rem] -scale-x-100 sm:w-[13rem]" style={cloudStyle} />
+        </div>
       )}
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div className={`flex items-center justify-between gap-3 px-4 py-3 sm:px-6 ${quizStyle ? "" : "mx-auto max-w-7xl"}`}>
         <Link to="/" className="flex min-w-0 items-center gap-2.5" aria-label="TriptAi home">
           {quizStyle ? (
             <img src="/illustrations/triptai-logo-thin.svg" alt="" className="h-9 w-auto" />

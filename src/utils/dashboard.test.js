@@ -2,14 +2,15 @@ import { describe, expect, test } from "vitest";
 import { countdown } from "./dashboard";
 
 describe("countdown", () => {
-  test("returns the remaining days, hours, and minutes before a trip", () => {
+  test("returns the remaining days, hours, minutes, and seconds before a trip", () => {
     const now = new Date(2026, 1, 10, 12, 34, 30);
 
     expect(countdown({ start: "2026-02-13", end: "2026-02-15" }, now)).toEqual({
       mode: "before",
       days: 2,
       hours: 11,
-      minutes: 26,
+      minutes: 25,
+      seconds: 30,
     });
   });
 

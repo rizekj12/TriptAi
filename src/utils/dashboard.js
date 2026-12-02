@@ -23,12 +23,13 @@ export function countdown(range, now = new Date()) {
   const startsAt = new Date(`${range.start}T00:00:00`);
   const remainingMs = startsAt.getTime() - now.getTime();
   if (remainingMs > 0) {
-    const remainingMinutes = Math.ceil(remainingMs / 60_000);
+    const remainingSeconds = Math.ceil(remainingMs / 1000);
     return {
       mode: "before",
-      days: Math.floor(remainingMinutes / (24 * 60)),
-      hours: Math.floor((remainingMinutes % (24 * 60)) / 60),
-      minutes: remainingMinutes % 60,
+      days: Math.floor(remainingSeconds / 86_400),
+      hours: Math.floor((remainingSeconds % 86_400) / 3600),
+      minutes: Math.floor((remainingSeconds % 3600) / 60),
+      seconds: remainingSeconds % 60,
     };
   }
   const today = toIso(now);

@@ -217,11 +217,12 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
                 <path d="M0 0 H1000 C860 38 640 52 420 62 C230 71 100 88 0 120 Z" fill="#2b4142" />
             </svg>
             {/* Big near-white clouds half off each side (the left one lower), and a near-white plane (the clouds' color) with
-                sparkles flying up out of the bottom-left corner toward the upper right. Drawn with our artwork as a mask so
+                sparkles flying up out of the bottom-left corner toward the upper right, tucked behind the chat box
+                (which is filled with the page color so the plane passes under it). Drawn with our artwork as a mask so
                 they take this page's colors. */}
             <div aria-hidden="true" className="pointer-events-none absolute left-0 top-[30%] -z-10 aspect-[1200/756] w-[11rem] -translate-x-[38%] bg-[#e8f6f5] sm:w-[19rem] xl:w-[24rem]" style={maskOf('/illustrations/cloud.png')} />
             <div aria-hidden="true" className="pointer-events-none absolute right-0 top-[16%] -z-10 aspect-[1200/756] w-[11rem] translate-x-[30%] -scale-x-100 bg-[#e8f6f5] sm:w-[19rem] xl:w-[24rem]" style={maskOf('/illustrations/cloud.png')} />
-            <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 -z-10 hidden aspect-[1231/1400] w-[17rem] -translate-x-[14%] translate-y-[14%] rotate-[18deg] bg-[#e8f6f5] lg:block xl:w-[22rem]" style={maskOf('/illustrations/plane-sparkles-solid.png')} />
+            <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 -z-10 hidden aspect-[1231/1400] w-[25.5rem] -translate-x-[14%] translate-y-[14%] rotate-[18deg] bg-[#e8f6f5] lg:block xl:w-[33rem]" style={maskOf('/illustrations/plane-sparkles-solid.png')} />
         <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex flex-none items-center justify-between gap-3 px-4 pt-3 sm:gap-4 sm:px-10 sm:pt-6">
                 <img src="/illustrations/triptai-logo-day3.svg" alt="TriptAi" className="h-9 w-auto sm:h-12" />
@@ -268,7 +269,7 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
             {/* The chat's bounds: conversation on top, input box at the bottom */}
             <section
                 aria-label="Trip planning chat"
-                className="mx-3 mb-[max(0.75rem,env(safe-area-inset-bottom))] flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] border-2 border-[#44605e] sm:mx-auto sm:mb-5 sm:w-[calc(100%-3rem)] sm:max-w-3xl"
+                className="mx-3 mb-[max(0.75rem,env(safe-area-inset-bottom))] flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] border-2 border-[#44605e] bg-[#cdeae8] sm:mx-auto sm:mb-5 sm:w-[calc(100%-3rem)] sm:max-w-3xl"
             >
             <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-live="polite">
                 <div className="space-y-3 px-4 pb-6 pt-5 sm:px-6">

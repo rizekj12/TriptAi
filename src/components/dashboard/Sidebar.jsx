@@ -21,9 +21,9 @@ export function TravelStats({ stats }) {
     { value: stats.days, label: "days away" },
   ];
   return (
-    <section className="border-b border-slate-200 py-5">
+    <section className="border-b-2 border-brand-100 py-5">
       <h2 className="text-base font-extrabold">Your travels</h2>
-      <div className="mt-3 grid grid-cols-3 divide-x divide-slate-200 text-center">
+      <div className="mt-3 grid grid-cols-3 divide-x-2 divide-brand-100 text-center">
         {items.map((i) => (
           <div key={i.label} className="px-1">
             <div className="text-2xl font-extrabold">{i.value}</div>
@@ -41,16 +41,16 @@ export function TripIdeas({ exclude = [] }) {
   const ideas = FEATURED_DESTINATIONS.filter((d) => !exclude.includes(d.name)).slice(0, 3);
   if (!ideas.length) return null;
   return (
-    <section className="border-b border-slate-200 py-5">
+    <section className="border-b-2 border-brand-100 py-5">
       <h2 className="flex items-center gap-2 text-base font-extrabold">
         <HeadingIcon icon={Lightbulb} />
         Ideas for your next trip
       </h2>
       <ul className="mt-3">
         {ideas.map((d) => (
-          <li key={d.name} className="border-t border-slate-200 py-3">
+          <li key={d.name} className="border-t-2 border-brand-100 py-3">
             <Link to={`/new?destination=${encodeURIComponent(d.name)}`} className="group flex items-center gap-3">
-              <TripThumb country={d.name} className="h-14 w-14 flex-none" />
+              <TripThumb country={d.name} className="h-14 w-14 flex-none rounded-xl" />
               <span className="min-w-0">
                 <span className="block font-bold group-hover:text-orchid-700">{getCountryFlagOnly(d.name)} {d.name}</span>
                 <span className="block truncate text-sm text-slate-600">{d.tag}</span>

@@ -43,7 +43,7 @@ export default function FirstTripHero({ name }) {
         </div>
       </section>
 
-      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+      <div className="px-4 sm:px-6">
         <section className="pt-12">
           <h2 className="text-2xl font-extrabold tracking-tight sm:text-center">How it works</h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-3">

@@ -25,7 +25,7 @@ const US_STATES = {
 const STATE_NAMES = new Set(Object.values(US_STATES).map((n) => n.toLowerCase()));
 
 // The state a US city name ends in ("Pensacola, FL" or "Pensacola, Florida"), or null
-function usState(city) {
+export function usState(city) {
   const tail = String(city).split(",").slice(1).join(",").trim();
   if (!tail) return null;
   const code = US_STATES[tail.toUpperCase()];

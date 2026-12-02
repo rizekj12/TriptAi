@@ -4,7 +4,7 @@ import { Plus, Trash2, MoreVertical, RotateCcw, Download, Loader2, Compass, LogO
 import { useTrips, useDeleteTrip, useStartGeneration, useDownloadPdf } from "../hooks/useTrips";
 import { useClickOutside } from "../hooks/useClickOutside";
 import { useAuth } from "../context/AuthContext";
-import { tripName, useHomeCountry } from "../utils/tripName";
+import { tripName, tripCities, useHomeCountry } from "../utils/tripName";
 import AppHeader from "../components/AppHeader";
 import BottomTabBar from "../components/BottomTabBar";
 import TripThumb from "../components/dashboard/TripThumb";
@@ -100,11 +100,11 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white pb-24 text-ink-800 sm:pb-0">
+    <div className="min-h-screen overflow-x-clip bg-white pb-24 text-ink-800 sm:pb-0">
       <AppHeader sticky quizStyle />
 
       {loading ? (
-        <div className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6">
+        <div className="space-y-6 px-4 py-7 sm:px-6">
           <div className="h-8 w-64 animate-pulse bg-slate-100" />
           <div className="h-72 animate-pulse border-y border-slate-200 bg-slate-100" />
           <div className="h-48 animate-pulse border-y border-slate-200 bg-slate-100" />
@@ -112,8 +112,8 @@ export default function DashboardPage() {
       ) : trips.length === 0 ? (
         <FirstTripHero name={name} />
       ) : (
-        <div className="mx-auto grid max-w-7xl grid-cols-1 px-4 py-7 sm:px-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <p className="border-b border-slate-200 pb-5 font-logo text-2xl font-extrabold tracking-normal [font-synthesis:none] lg:col-span-2">
+        <div className="grid grid-cols-1 px-4 py-7 sm:px-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <p className="border-b-2 border-brand-100 pb-5 font-logo text-2xl font-extrabold tracking-normal [font-synthesis:none] lg:col-span-2">
             Welcome back{name ? `, ${name}` : ""}
           </p>
 
@@ -125,7 +125,7 @@ export default function DashboardPage() {
               isOwner={!isShared(next.trip)}
             />
           ) : (
-            <section className="col-span-full flex flex-wrap items-center gap-5 border-b border-slate-200 py-5">
+            <section className="col-span-full flex flex-wrap items-center gap-5 border-b-2 border-brand-100 py-5">
               <span className="flex h-14 w-14 flex-none items-center justify-center bg-orchid-100 text-orchid-700">
                 <Compass size={28} />
               </span>
@@ -140,14 +140,14 @@ export default function DashboardPage() {
           )}
 
           {/* Main column */}
-          <main className="min-w-0 border-b border-slate-200 lg:border-b-0 lg:border-r lg:pr-6">
+          <main className="min-w-0 border-b-2 border-brand-100 lg:border-b-0 lg:border-r-2 lg:pr-6">
             {/* Upcoming trips */}
-            <section className="border-b border-slate-200 py-5">
+            <section className="border-b-2 border-brand-100 py-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 text-xl font-extrabold">
                   <HeadingIcon icon={Plane} />
                   Upcoming trips
-                  <span className="rounded-full bg-orchid-100 px-2.5 py-0.5 text-sm text-orchid-800">{upcoming.length}</span>
+                  <span className="wavy-tag bg-orchid-100 px-3 py-1 text-sm text-orchid-800">{upcoming.length}</span>
                 </h2>
                 <Link
                   to="/new"
@@ -158,7 +158,7 @@ export default function DashboardPage() {
                 </Link>
               </div>
               {upcoming.length ? (
-                <ul className="mt-3 border-t border-slate-200">
+                <ul className="mt-3 border-t-2 border-brand-100">
                   {upcoming.map((entry) => {
                     const { trip, range, status } = entry;
                     const badge = tripBadge(entry);
@@ -167,28 +167,29 @@ export default function DashboardPage() {
                       <li
                         key={trip.id}
                         {...openProps(entry)}
-                        className="flex cursor-pointer items-center gap-4 border-b border-slate-200 px-1 py-3 transition hover:bg-slate-50"
+                        className="flex cursor-pointer items-center gap-4 border-b-2 border-brand-100 px-1 py-3 transition hover:bg-slate-50"
                       >
                         <TripThumb
                           country={trip.destination}
-                          className={`h-16 w-24 flex-none ${status === "draft" ? "opacity-70" : ""}`}
+                          cities={tripCities(trip)}
+                          className={`h-16 w-24 flex-none rounded-xl ${status === "draft" ? "opacity-70" : ""}`}
                           flagSize="text-2xl"
                         />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2 truncate font-extrabold">
                             <span className="truncate">{getCountryFlagOnly(trip.destination)} {tripName(trip, homeCountry) || "Untitled trip"}</span>
                             {isShared(trip) && (
-                              <span className="flex-none rounded-full bg-azure-100 px-2 py-0.5 text-[11px] font-bold text-azure-800">Shared</span>
+                              <span className="flex-none wavy-tag bg-azure-100 px-2.5 py-1 text-[11px] font-bold text-azure-800">Shared</span>
                             )}
                           </span>
                           <span className="block truncate text-sm text-slate-600">
                             {[cities.join(", "), range ? formatRange(range) : "Dates not set"].filter(Boolean).join(" · ")}
                           </span>
-                          <span className={`mt-1 inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold sm:hidden ${BADGE_TONES[badge.tone]}`}>
+                          <span className={`mt-1 inline-block whitespace-nowrap wavy-tag px-3 py-1 text-xs font-bold sm:hidden ${BADGE_TONES[badge.tone]}`}>
                             {badge.label}
                           </span>
                         </span>
-                        <span className={`hidden whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold sm:inline ${BADGE_TONES[badge.tone]}`}>
+                        <span className={`hidden whitespace-nowrap wavy-tag px-3.5 py-1.5 text-xs font-bold sm:inline ${BADGE_TONES[badge.tone]}`}>
                           {badge.label}
                         </span>
                         <TripCardMenu actions={menuActions(entry)} disabled={deletingId === trip.id} busy={pdfTripId === trip.id} />
@@ -197,7 +198,7 @@ export default function DashboardPage() {
                   })}
                 </ul>
               ) : (
-                <p className="mt-4 border-t border-slate-200 py-5 text-slate-600">
+                <p className="mt-4 border-t-2 border-brand-100 py-5 text-slate-600">
                   No upcoming trips. Start one with <span className="font-semibold">New itinerary</span>.
                 </p>
               )}
@@ -208,7 +209,7 @@ export default function DashboardPage() {
           <aside className="flex min-w-0 flex-col lg:pl-6">
             <TravelStats stats={stats} />
             {/* Past trips */}
-            <section className="border-b border-slate-200 py-5">
+            <section className="border-b-2 border-brand-100 py-5">
               <h2 className="flex items-center gap-2 text-lg font-extrabold">
                 <HeadingIcon icon={History} filled={false} />
                 Past trips
@@ -222,9 +223,9 @@ export default function DashboardPage() {
                       <li
                         key={trip.id}
                         {...openProps(entry)}
-                        className="flex cursor-pointer items-center gap-3 border-t border-slate-200 py-3 transition hover:bg-slate-50"
+                        className="flex cursor-pointer items-center gap-3 border-t-2 border-brand-100 py-3 transition hover:bg-slate-50"
                       >
-                        <TripThumb country={trip.destination} muted className="h-14 w-14 flex-none" flagSize="text-3xl" />
+                        <TripThumb country={trip.destination} cities={tripCities(trip)} muted className="h-14 w-14 flex-none rounded-xl" flagSize="text-3xl" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-bold">
                             {getCountryFlagOnly(trip.destination)} {tripName(trip, homeCountry)}
@@ -239,7 +240,7 @@ export default function DashboardPage() {
                   })}
                 </ul>
               ) : (
-                <p className="mt-3 border-t border-slate-200 py-3 text-slate-600">Trips you've taken will show up here.</p>
+                <p className="mt-3 border-t-2 border-brand-100 py-3 text-slate-600">Trips you've taken will show up here.</p>
               )}
             </section>
             <TripIdeas exclude={upcoming.map((t) => t.trip.destination)} />

@@ -14,9 +14,9 @@ const tileFor = (name = "") =>
   TILE_COLORS[[...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % TILE_COLORS.length];
 
 // Destination photo, or a colored tile with the flag when we don't have one.
-// `muted` greys it out (past trips); size and shape come from className.
-export default function TripThumb({ country, className = "", muted = false, flagSize = "text-3xl" }) {
-  const image = destinationImage(country);
+// `cities` lets a US trip use its state's photo. `muted` greys it out (past trips); size and shape come from className.
+export default function TripThumb({ country, cities, className = "", muted = false, flagSize = "text-3xl" }) {
+  const image = destinationImage(country, cities);
   if (image) {
     return (
       <img
