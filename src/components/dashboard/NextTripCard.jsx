@@ -6,7 +6,7 @@ import { getCountryFlagOnly } from "../../utils/countryFlags";
 import { formatRange } from "../../utils/calendar";
 import { countdown, waitProgress, beforeYouGo } from "../../utils/dashboard";
 import { tripName, useHomeCountry } from "../../utils/tripName";
-import WavyCircle, { wavyCirclePath } from "../WavyCircle";
+import { wavyCirclePath } from "../../utils/wavyCircle";
 
 // The countdown ring: a wavy circle (radius 62 around 72,72), filling clockwise from the top
 const WAVY_RING = wavyCirclePath({ r: 62, waves: 12, amp: 2.2, cx: 72, cy: 72 });
@@ -55,7 +55,7 @@ export default function NextTripCard({ entry, onDownloadPdf, downloading, isOwne
         {/* Darken the middle (where the countdown sits) and the bottom (where the trip name sits) */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(2,6,23,.62)_0%,rgba(2,6,23,.35)_45%,rgba(2,6,23,.1)_75%)]" />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent" />
-        <span className="absolute left-3.5 top-3.5 z-10 wavy-tag bg-white px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-brand-700">
+        <span className="absolute left-3.5 top-3.5 z-10 rounded-full bg-white px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider text-brand-700">
           {count.mode === "during" ? "On your trip" : "Next trip"}
         </span>
 
@@ -134,8 +134,11 @@ export default function NextTripCard({ entry, onDownloadPdf, downloading, isOwne
             {items.map((item) => {
               const content = (
                 <>
-                  <span className="relative flex h-[22px] w-[22px] flex-none items-center justify-center">
-                    <WavyCircle className={item.done ? "fill-brand-100" : "fill-white stroke-slate-300"} />
+                  <span
+                    className={`relative flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full ${
+                      item.done ? "bg-brand-100" : "border border-slate-300 bg-white"
+                    }`}
+                  >
                     {item.done && <HandCheck />}
                     {item.key === "pdf" && downloading && <Loader2 size={13} className="animate-spin text-slate-500" />}
                   </span>

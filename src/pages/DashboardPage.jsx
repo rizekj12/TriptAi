@@ -147,7 +147,7 @@ export default function DashboardPage() {
                 <h2 className="flex items-center gap-2 text-xl font-extrabold">
                   <HeadingIcon icon={Plane} />
                   Upcoming trips
-                  <span className="wavy-tag bg-orchid-100 px-3 py-1 text-sm text-orchid-800">{upcoming.length}</span>
+                  <span className="rounded-full bg-orchid-100 px-2.5 py-0.5 text-sm text-orchid-800">{upcoming.length}</span>
                 </h2>
                 <Link
                   to="/new"
@@ -179,17 +179,17 @@ export default function DashboardPage() {
                           <span className="flex items-center gap-2 truncate font-extrabold">
                             <span className="truncate">{getCountryFlagOnly(trip.destination)} {tripName(trip, homeCountry) || "Untitled trip"}</span>
                             {isShared(trip) && (
-                              <span className="flex-none wavy-tag bg-azure-100 px-2.5 py-1 text-[11px] font-bold text-azure-800">Shared</span>
+                              <span className="flex-none rounded-full bg-azure-100 px-2 py-0.5 text-[11px] font-bold text-azure-800">Shared</span>
                             )}
                           </span>
                           <span className="block truncate text-sm text-slate-600">
                             {[cities.join(", "), range ? formatRange(range) : "Dates not set"].filter(Boolean).join(" · ")}
                           </span>
-                          <span className={`mt-1 inline-block whitespace-nowrap wavy-tag px-3 py-1 text-xs font-bold sm:hidden ${BADGE_TONES[badge.tone]}`}>
+                          <span className={`mt-1 inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold sm:hidden ${BADGE_TONES[badge.tone]}`}>
                             {badge.label}
                           </span>
                         </span>
-                        <span className={`hidden whitespace-nowrap wavy-tag px-3.5 py-1.5 text-xs font-bold sm:inline ${BADGE_TONES[badge.tone]}`}>
+                        <span className={`hidden whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold sm:inline ${BADGE_TONES[badge.tone]}`}>
                           {badge.label}
                         </span>
                         <TripCardMenu actions={menuActions(entry)} disabled={deletingId === trip.id} busy={pdfTripId === trip.id} />

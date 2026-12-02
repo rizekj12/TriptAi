@@ -29,21 +29,6 @@ body { background-color: #cdeae8; }
   .cd-short { display: none; }
   .cd-full { display: inline; }
 }
-/* Wavy-edged tags: a pill whose top and bottom edges ripple gently. A grid of flat ovals
-   (10px wide, 4px tall) shapes the top and bottom edges; the solid middle band fills the rest,
-   and the pill rounding shapes the ends.
-   --wave-x sets the wavelength, --wave-y the depth. Needs a background colour and ~4px of padding. */
-.wavy-tag {
-  border-radius: 9999px;
-  --wave-x: 5px;
-  --wave-y: 2px;
-  -webkit-mask:
-    linear-gradient(#000 0 0) center / 100% calc(100% - 2 * var(--wave-y)) no-repeat,
-    radial-gradient(closest-side, #000 96%, #0000) 0 0 / calc(2 * var(--wave-x)) calc(2 * var(--wave-y)) round;
-  mask:
-    linear-gradient(#000 0 0) center / 100% calc(100% - 2 * var(--wave-y)) no-repeat,
-    radial-gradient(closest-side, #000 96%, #0000) 0 0 / calc(2 * var(--wave-x)) calc(2 * var(--wave-y)) round;
-}
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 

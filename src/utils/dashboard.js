@@ -55,11 +55,13 @@ export const BADGE_TONES = {
   amber: "bg-mango-100 text-mango-900",
   red: "bg-red-100 text-red-800",
   slate: "bg-slate-100 text-slate-700",
+  // Light peach of the logo's gold "Ai"
+  peach: "bg-coral-100 text-coral-800",
 };
 
 // Pill shown on an upcoming trip: { label, tone }
 export function tripBadge({ status, range }, today = todayIso()) {
-  if (status === "draft") return { label: "Draft", tone: "slate" };
+  if (status === "draft") return { label: "Draft", tone: "peach" };
   if (status === "pending") return { label: "Generating…", tone: "amber" };
   if (status === "failed") return { label: "Failed", tone: "red" };
   if (!range) return { label: "Ready", tone: "green" };

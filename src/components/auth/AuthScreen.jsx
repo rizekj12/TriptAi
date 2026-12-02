@@ -39,8 +39,8 @@ function friendlyError(error) {
 }
 
 // Sign in, create an account, or request a password-reset email
-export default function AuthScreen() {
-  const [mode, setMode] = useState("signin"); // "signin" | "signup" | "forgot"
+export default function AuthScreen({ initialMode = "signin" }) {
+  const [mode, setMode] = useState(initialMode); // "signin" | "signup" | "forgot"
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -125,7 +125,7 @@ export default function AuthScreen() {
 
   if (confirmEmailFor) {
     return (
-      <AuthLayout>
+      <AuthLayout backHome>
         <div className="text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-white/20">
             <MailCheck size={28} />
@@ -150,7 +150,7 @@ export default function AuthScreen() {
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout backHome>
       {mode === "forgot" ? (
         <form onSubmit={onForgot} className="space-y-4">
           <div>

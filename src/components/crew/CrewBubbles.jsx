@@ -4,7 +4,6 @@ import Modal from "../Modal";
 import CrewAvatar from "./CrewAvatar";
 import InviteModal from "./InviteModal";
 import { useCrew } from "../../hooks/useCrew";
-import WavyCircle from "../WavyCircle";
 
 const MAX_BUBBLES = 4;
 const ROLE_LABEL = { owner: "Organizer", editor: "Editor", member: "Going", guest: "Guest" };
@@ -33,16 +32,13 @@ export default function CrewBubbles({ tripId, destination, tone = "dark", crew: 
           <button
             onClick={() => setInviteOpen(true)}
             aria-label="Invite travel partner"
-            className={`group/invite relative flex h-9 w-9 items-center justify-center ${tone === "dark" ? "text-white" : "text-orchid-700"}`}
+            className={`flex h-9 w-9 items-center justify-center rounded-full transition ${
+              tone === "dark"
+                ? "bg-white/15 text-white ring-1 ring-white/30 hover:bg-white/25"
+                : "bg-orchid-100 text-orchid-700 hover:bg-orchid-200"
+            }`}
           >
-            <WavyCircle
-              className={
-                tone === "dark"
-                  ? "fill-white/15 stroke-white/30 group-hover/invite:fill-white/25"
-                  : "fill-orchid-100 group-hover/invite:fill-orchid-200"
-              }
-            />
-            <UserPlus size={17} className="relative" />
+            <UserPlus size={17} />
           </button>
           {/* Tooltip */}
           <span

@@ -22,15 +22,16 @@ const cloudStyle = {
 // calendar, notifications and profile on the right. On phones the calendar and notifications live in the bottom tab bar.
 export default function AppHeader({ sticky = false, quizStyle = false }) {
   const headerClassName = quizStyle
-    ? "sticky top-0 z-30 isolate border-b-2 border-brand-100 bg-page"
+    ? "sticky top-0 z-30 isolate bg-[linear-gradient(to_bottom,#cdeae8_0%,#cdeae8_45%,#ffffff_100%)]"
     : `${sticky ? "sticky top-0" : "relative"} z-20 glass-strong border-b border-white/60 text-slate-900 shadow-sm`;
 
   return (
     <header className={headerClassName}>
       {quizStyle && (
-        // Clouds drifting across the bar, clipped to it (menus still open below the header).
+        // Clouds drifting across the bar, clipped to it (menus still open below the header) and faded
+        // out toward the bottom along with the bar's gradient, so no cloud edge cuts off sharply.
         // One sits right behind the logo; the others float in the middle and off the right edge.
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden [-webkit-mask-image:linear-gradient(to_bottom,#000_45%,transparent_100%)] [mask-image:linear-gradient(to_bottom,#000_45%,transparent_100%)]">
           <div className="relative h-full">
             <div className="cloud-drift absolute -left-4 top-1/2 aspect-[1200/756] w-[11rem] -translate-y-[42%] sm:left-0 sm:w-[12rem]" style={cloudStyle} />
           </div>

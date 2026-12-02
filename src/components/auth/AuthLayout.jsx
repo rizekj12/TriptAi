@@ -1,14 +1,21 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
-import { Eye, EyeOff } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import ScrapbookBackground from "./ScrapbookBackground";
 
 // Shared shell for the sign-in, sign-up and password screens: night-sky background with clouds,
 // sun and a plane, the logo, and a light card for the form.
-export default function AuthLayout({ children }) {
+export default function AuthLayout({ children, backHome = false }) {
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center px-4 py-10 text-white">
       <ScrapbookBackground />
+      {backHome && (
+        <Link to="/" className="absolute left-4 top-4 z-10 inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-sm font-bold text-[#2b4142] transition hover:bg-white/50 sm:left-6 sm:top-6">
+          <ArrowLeft size={16} aria-hidden="true" />
+          Home
+        </Link>
+      )}
 
       <motion.div
         initial={{ opacity: 0, y: 12 }}
