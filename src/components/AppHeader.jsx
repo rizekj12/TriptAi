@@ -17,25 +17,15 @@ export default function AppHeader({ sticky = false, quizStyle = false }) {
   return (
     <header className={headerClassName}>
       {quizStyle && (
-        <>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[76px] bg-white sm:h-[88px]"
-          />
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 1000 120"
-            preserveAspectRatio="none"
-            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[76px] w-full sm:h-[88px]"
-          >
-            <path d="M0 0 H1000 C860 38 640 52 420 62 C230 71 100 88 0 120 Z" fill="#2b4142" />
-          </svg>
-        </>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[76px] bg-white sm:h-[88px]"
+        />
       )}
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <Link to="/" className="flex min-w-0 items-center gap-2.5" aria-label="TriptAi home">
           {quizStyle ? (
-            <img src="/illustrations/triptai-logo-day3.svg" alt="" className="h-9 w-auto" />
+            <img src="/illustrations/triptai-logo-thin.svg" alt="" className="h-9 w-auto" />
           ) : (
             <Logo markClassName="h-9 w-9" textClassName="text-xl sm:text-2xl" colors={{ ai: "#ff9f16" }} />
           )}

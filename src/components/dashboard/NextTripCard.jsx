@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, Loader2 } from "lucide-react";
+import { Check, FileDown, Loader2 } from "lucide-react";
 import CrewBubbles from "../crew/CrewBubbles";
 import { getCountryFlagOnly } from "../../utils/countryFlags";
 import { formatRange } from "../../utils/calendar";
@@ -25,7 +25,7 @@ export default function NextTripCard({ entry, onDownloadPdf, downloading, isOwne
   const items = beforeYouGo(entry, { isOwner });
 
   return (
-    <section className="col-span-full grid border-b border-slate-200 md:grid-cols-[3fr_2fr]">
+    <section className="col-span-full grid border-b border-slate-200 md:grid-cols-[4fr_1fr]">
       <div className="relative min-h-[340px] bg-slate-200 md:min-h-[400px] md:border-r md:border-slate-200">
         <img src="/destinations/spain.jpg" alt="Barcelona, Spain" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-slate-950/5" />
@@ -123,10 +123,11 @@ export default function NextTripCard({ entry, onDownloadPdf, downloading, isOwne
             <button
               onClick={onDownloadPdf}
               disabled={downloading}
-              className="inline-flex items-center gap-2 rounded-xl bg-slate-100 px-4 py-3 text-sm font-bold text-slate-900 transition hover:bg-slate-200 disabled:opacity-60"
+              aria-label={downloading ? "Preparing PDF" : "Download PDF"}
+              title={downloading ? "Preparing PDF…" : "Download PDF"}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-900 transition hover:bg-slate-200 disabled:opacity-60"
             >
-              {downloading && <Loader2 size={15} className="animate-spin" />}
-              {downloading ? "Preparing PDF…" : "Download PDF"}
+              {downloading ? <Loader2 size={18} className="animate-spin" /> : <FileDown size={18} />}
             </button>
           )}
           <div className="ml-auto">
