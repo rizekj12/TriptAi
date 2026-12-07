@@ -17,7 +17,7 @@ function HandCheck() {
     <svg
       aria-hidden="true"
       viewBox="0 0 40 40"
-      className="pointer-events-none absolute -left-1 -top-3 h-9 w-9 overflow-visible text-brand-700"
+      className="pointer-events-none absolute -left-1 -top-3.5 h-[43px] w-[43px] overflow-visible text-brand-700"
     >
       <path
         d="M6 21.5c2.2 1.1 4.6 3.6 6.4 6.6.5.8 1.3.9 1.8.1C18.6 20.4 25.3 11.6 35.5 4.2"
@@ -55,7 +55,9 @@ export default function NextTripCard({ entry, onDownloadPdf, downloading, isOwne
         {/* Darken the middle (where the countdown sits) and the bottom (where the trip name sits) */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(2,6,23,.62)_0%,rgba(2,6,23,.35)_45%,rgba(2,6,23,.1)_75%)]" />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent" />
-        <span className="absolute left-3.5 top-3.5 z-10 rounded-full bg-white px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider text-brand-700">
+
+        {/* Top-left tag, its left edge lined up with the trip name at the bottom */}
+        <span className="absolute left-5 top-5 z-10 rounded-full bg-white px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider text-brand-700 sm:left-7 sm:top-6">
           {count.mode === "during" ? "On your trip" : "Next trip"}
         </span>
 
@@ -129,23 +131,23 @@ export default function NextTripCard({ entry, onDownloadPdf, downloading, isOwne
 
       <div className="flex min-w-0 flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6 md:border-l-2 md:border-brand-100 md:pl-6 lg:pr-8">
         <div>
-          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">Before you go</h2>
+          <h2 className="mb-2.5 text-[14.5px] font-bold uppercase tracking-wider text-slate-600">Before you go</h2>
           <ul className="divide-y-2 divide-brand-100">
             {items.map((item) => {
               const content = (
                 <>
                   <span
-                    className={`relative flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full ${
+                    className={`relative flex h-[26px] w-[26px] flex-none items-center justify-center rounded-full ${
                       item.done ? "bg-brand-100" : "border border-slate-300 bg-white"
                     }`}
                   >
                     {item.done && <HandCheck />}
-                    {item.key === "pdf" && downloading && <Loader2 size={13} className="animate-spin text-slate-500" />}
+                    {item.key === "pdf" && downloading && <Loader2 size={16} className="animate-spin text-slate-500" />}
                   </span>
                   <span className={item.done ? "text-slate-900" : "text-slate-600"}>{item.label}</span>
                 </>
               );
-              const rowClass = "flex w-full items-center gap-2.5 px-1 py-2 text-left text-[15px] transition hover:bg-slate-50";
+              const rowClass = "flex w-full items-center gap-3 px-1 py-2.5 text-left text-[18px] transition hover:bg-slate-50";
               return (
                 <li key={item.key}>
                   {item.action === "pdf" ? (
@@ -162,7 +164,7 @@ export default function NextTripCard({ entry, onDownloadPdf, downloading, isOwne
         </div>
 
         <div className="mt-auto flex flex-wrap items-center gap-2.5">
-          <Link to={`/trip/${trip.id}`} className="rounded-xl bg-orchid-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-orchid-700">
+          <Link to={`/trip/${trip.id}`} className="rounded-xl bg-[#ffb776] px-4 py-3 text-sm font-bold text-brand-800 transition hover:bg-[#ffa85c]">
             Open itinerary
           </Link>
           {status === "ready" && (

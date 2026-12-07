@@ -23,11 +23,11 @@ export function TravelStats({ stats }) {
   return (
     <section className="border-b-2 border-brand-100 py-5">
       <h2 className="text-base font-extrabold">Your travels</h2>
-      <div className="mt-3 grid grid-cols-3 divide-x-2 divide-brand-100 text-center">
+      <div className="mt-4 grid grid-cols-3 divide-x-2 divide-brand-100 text-center">
         {items.map((i) => (
           <div key={i.label} className="px-1">
-            <div className="text-2xl font-extrabold">{i.value}</div>
-            <div className="text-xs text-slate-600">{i.label}</div>
+            <div className="text-4xl font-extrabold leading-none tracking-tight text-brand-700 tabular-nums sm:text-5xl">{i.value}</div>
+            <div className="mt-1.5 text-sm font-semibold text-slate-600">{i.label}</div>
           </div>
         ))}
       </div>
