@@ -1,14 +1,14 @@
 import React from "react";
 
 // Background behind the sign-in screens: a pale aqua sky with two big near-white clouds off the
-// top corners, a glowing peach sun in front of the right one, a small slate plane flying past it, two
+// top corners, two
 // palm trees in the bottom-left corner and a slate hill along the bottom. Decorative only.
 
 const SKY = "#cdeae8";
 const CLOUD = "#e8f6f5";
-const SUN = "#ff9f16";
 const HILL = "#4a605e";
 const SLATE = "#4a605e";
+const PALM = "#667d79";
 
 // Paints one of our transparent PNGs in a flat color (the element's background)
 const maskOf = (src) => ({
@@ -23,12 +23,12 @@ const maskOf = (src) => ({
 // Palm tree silhouette (public/illustrations/palm-tree.png, painted slate). The whole tree sways a
 // touch from the base of its trunk (see .palm-sway in index.css); `delay` keeps two trees from
 // moving in step.
-function PalmTree({ className = "", flip = false, delay = 0 }) {
+function PalmTree({ className = "", flip = false, delay = 0, color = SLATE }) {
   return (
     <div className={`absolute ${className}`} style={flip ? { transform: "scaleX(-1)" } : undefined}>
       <div
         className="palm-sway h-full w-full"
-        style={{ ...maskOf("/illustrations/palm-tree.png"), backgroundColor: SLATE, animationDelay: `${delay}s` }}
+        style={{ ...maskOf("/illustrations/palm-tree.png"), backgroundColor: color, animationDelay: `${delay}s` }}
       />
     </div>
   );
@@ -40,14 +40,12 @@ export default function ScrapbookBackground() {
       {/* Clouds hanging off the top-left and top-right corners */}
       <div className="cloud-drift absolute -left-[10%] -top-[4%] aspect-[1200/756] w-[52vw] sm:w-[40vw]" style={{ ...maskOf("/illustrations/cloud.png"), backgroundColor: CLOUD }} />
       <div className="cloud-drift cloud-drift-alt absolute -top-[12%] right-0 aspect-[1200/756] w-[60vw] translate-x-[56%] sm:w-[50vw]" style={{ ...maskOf("/illustrations/cloud.png"), backgroundColor: CLOUD }} />
-      {/* Glowing sun in front of the right cloud, on its upper-left shoulder (hidden on phone-size screens) */}
-      <div className="absolute right-[10%] top-[6%] hidden aspect-square w-[11vw] rounded-full sm:block" style={{ backgroundColor: SUN, boxShadow: "0 0 18px 4px rgba(255,159,22,0.3)" }} />
-      {/* Small plane flying just left of the right cloud, nose up and to the right */}
-      <div className="absolute right-[23.5%] top-[31%] hidden aspect-[1231/1400] w-[6.8vw] rotate-[44deg] sm:block" style={{ ...maskOf("/illustrations/plane-sparkles-solid.png"), backgroundColor: SLATE }} />
+      {/* The sun and plane now live with the headline and form card (AuthLayout) */}
 
       {/* Two palm trees in the bottom-left corner, trunks running down behind the hill */}
-      <PalmTree className="bottom-0 left-[1%] aspect-[800/1120] h-[min(46vh,44vw)]" />
-      <PalmTree className="bottom-[3%] left-[min(17vw,26vh)] aspect-[800/1120] h-[min(28vh,27vw)]" delay={-2.3} />
+      {/* On wide screens they grow and stand behind the headline */}
+      <PalmTree className="bottom-0 left-[1%] aspect-[800/1120] h-[min(46vh,44vw)] lg:left-[4%] lg:h-[min(72vh,52vw)]" color={PALM} />
+      <PalmTree className="bottom-[3%] left-[min(17vw,26vh)] aspect-[800/1120] h-[min(28vh,27vw)] lg:bottom-[4%] lg:left-[24vw] lg:h-[min(40vh,28vw)]" color={PALM} delay={-2.3} />
 
       {/* Slate hill along the bottom, rising toward the right */}
       <svg viewBox="0 0 1000 100" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-[15%] w-full">

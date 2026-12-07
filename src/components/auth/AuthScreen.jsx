@@ -169,7 +169,7 @@ export default function AuthScreen({ initialMode = "signin" }) {
       ) : (
         <>
           {/* Sign in / Create account tabs */}
-          <div className="mb-6 grid grid-cols-2 rounded-xl bg-[#213d43] p-1 text-sm font-semibold">
+          <div className="mb-6 grid grid-cols-2 rounded-xl bg-[#2f3e42] p-1 text-sm font-semibold">
             {[
               ["signin", "Sign in"],
               ["signup", "Create account"],
@@ -189,7 +189,7 @@ export default function AuthScreen({ initialMode = "signin" }) {
             type="button"
             onClick={onGoogle}
             disabled={busy}
-            className="flex w-full items-center justify-center gap-3 rounded-xl border-2 border-white/70 py-3 text-[15px] font-medium text-white transition hover:bg-white/10 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-3 rounded-xl border-2 border-white/60 py-3 text-[15px] font-medium text-white transition hover:bg-white/10 disabled:opacity-60"
           >
             <GoogleLogo />
             Continue with Google
