@@ -94,6 +94,15 @@ describe("every table", () => {
     expect(rows).toEqual([]);
   });
 
+  it("has no function the browser can call, and every function has a fixed search_path", async () => {
+    const { rows } = await db.query(`
+      select p.proname, has_function_privilege('anon', p.oid, 'execute') as anon,
+             has_function_privilege('authenticated', p.oid, 'execute') as signed_in,
+             coalesce(array_to_string(p.proconfig, ','), '') like '%search_path=%' as fixed_path
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'`);
+    expect(rows.filter((r) => r.anon || r.signed_in || !r.fixed_path)).toEqual([]);
+  });
+
   it("gives signed-out visitors no privileges at all", async () => {
     const { rows } = await db.query(
       `select table_name, privilege_type from information_schema.role_table_grants where table_schema = 'public' and grantee = 'anon'`
