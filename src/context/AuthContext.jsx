@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../utils/supabase";
+import { setMonitoringUser } from "../utils/monitoring";
 
 const AuthContext = createContext(null);
 
@@ -29,6 +30,10 @@ export function AuthProvider({ children }) {
       sub.subscription.unsubscribe();
     };
   }, [queryClient]);
+
+  // Error reports say which account hit them (the id only)
+  const userId = session?.user?.id ?? null;
+  useEffect(() => setMonitoringUser(userId), [userId]);
 
   const value = {
     session,
