@@ -639,6 +639,17 @@ if (fs.existsSync(path.join(DIST_DIR, "index.html"))) {
   logger.info({ dir: DIST_DIR }, "Serving frontend");
 }
 
+// Anything a route throws without handling: logged (and so reported to Sentry), with a
+// generic message for the browser
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  const status = err.status >= 400 && err.status < 600 ? err.status : 500;
+  // e.g. a malformed JSON body (400) is the caller's problem, not an error to report
+  logger[status >= 500 ? "error" : "warn"]({ err, path: req.path, userId: req.user?.id }, "Unhandled route error");
+  if (res.headersSent) return;
+  res.status(status).json({ error: status >= 500 ? "Something went wrong. Please try again." : "That request couldn't be read." });
+});
+
 // Exported for route tests (server/*.test.js), which use supertest instead of a real port
 export default app;
 
