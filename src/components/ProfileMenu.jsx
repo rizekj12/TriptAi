@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut, User, ChevronDown } from "lucide-react";
+import { LogOut, User, ChevronDown, MessageSquareHeart } from "lucide-react";
 import { supabase } from "../utils/supabase";
 import { useAuth } from "../context/AuthContext";
 import { useClickOutside } from "../hooks/useClickOutside";
 import NavSquiggle from "./NavSquiggle";
+import FeedbackDialog from "./FeedbackDialog";
 
 // "Joshua Rizek" -> "Joshua R."; Google accounts use `name`; falls back to the email's username
 function shortName(user) {
@@ -19,6 +20,7 @@ export default function ProfileMenu({ tone = "dark" }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const ref = useClickOutside(() => setOpen(false));
 
   const avatarUrl = user?.user_metadata?.avatar_url;
@@ -80,6 +82,13 @@ export default function ProfileMenu({ tone = "dark" }) {
             My Profile
           </button>
           <button
+            onClick={() => { setOpen(false); setFeedbackOpen(true); }}
+            className="w-full flex items-center gap-2 px-4 py-2 text-gray-700 hover:bg-brand-50 hover:text-brand-700 transition"
+          >
+            <MessageSquareHeart size={15} />
+            Send feedback
+          </button>
+          <button
             onClick={() => supabase.auth.signOut()}
             className="w-full flex items-center gap-2 px-4 py-2 text-gray-700 hover:bg-red-50 hover:text-red-600 transition"
           >
@@ -88,6 +97,7 @@ export default function ProfileMenu({ tone = "dark" }) {
           </button>
         </div>
       )}
+      <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </div>
   );
 }
