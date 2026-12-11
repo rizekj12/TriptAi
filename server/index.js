@@ -16,6 +16,7 @@ import { registerCrewRoutes, withoutPrivateDetails } from "./crew.js";
 import { registerMemberReservationRoutes } from "./memberReservations.js";
 import { registerTravelDocumentRoutes } from "./travelDocuments.js";
 import { registerTripPhotoRoutes } from "./tripPhotos.js";
+import { registerAccountRoutes } from "./account.js";
 import { registerSavedTravelerRoutes } from "./savedTravelers.js";
 import { registerCollaborationRoutes } from "./collaboration.js";
 import { canEditRole } from "../shared/collab.js";
@@ -62,7 +63,10 @@ const guards = createGuards({
 });
 app.use("/api", guards.identify, guards.limits.api);
 app.use(["/api/generate-itinerary", "/api/food-spots", "/api/trip-pdf"], guards.limits.ai);
-app.post("/api/trips/:tripId/days/:dayKey/regenerate", guards.limits.ai);
+app.post("/api/trips/:tripId/days/:dayKey/regenerate", guards.limits.ai, guards.dailyAi("regenerate_day"));
+// A daily allowance for every Claude call besides new itineraries (those have their own cap)
+app.post("/api/food-spots", guards.dailyAi("food_spots", { skip: (req) => Boolean(req.body?.homebaseOnly) }));
+app.post("/api/trips/:tripId/events", guards.dailyAi("events"));
 app.use(["/api/invites", "/api/guest"], guards.limits.public);
 // Joining (or asking to join) a trip gets a tighter per-IP limit, on top of crew.js's per-trip one
 app.post("/api/invites/:token/join", guards.limits.join);
@@ -124,6 +128,12 @@ registerSavedTravelerRoutes(app, {
 });
 
 // Crew collaboration: editors, votes and suggested stops (issue #38)
+// "Delete my account" (issue #137)
+registerAccountRoutes(app, {
+  supabaseUrl: SUPABASE_URL,
+  serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  requireUser: guards.requireUser,
+});
 registerCollaborationRoutes(app, {
   supabaseUrl: SUPABASE_URL,
   serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY,

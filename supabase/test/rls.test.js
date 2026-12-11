@@ -13,7 +13,9 @@ const C = "00000000-0000-0000-0000-00000000000c"; // also on A's trip
 // For each public table: how to find A's rows, a column to try changing, and a row "owned" by
 // A (or on A's trip) to try inserting. A new table must be added here (see the last test).
 const TABLES = {
+  feedback: { where: `user_id = '${A}'`, set: "message", row: { user_id: A, message: "spoofed" } },
   trips: { where: `user_id = '${A}'`, set: "destination", row: { user_id: A, destination: "x" } },
+  beta_allowlist: { where: "true", set: "note", row: { email: "b@example.com" } },
   profiles: { where: `id = '${A}'`, set: "phone", row: { id: A } },
   saved_travelers: { where: `owner_id = '${A}'`, set: "name", row: { owner_id: A, name: "x" } },
   notifications: { where: `user_id = '${A}'`, set: "type", row: { user_id: A, type: "x" } },
@@ -36,6 +38,7 @@ const TABLES = {
     row: { trip_id: TRIP, suggested_by_name: "B", day_key: "d", place: {} },
   },
   food_spot_cache: { where: "true", set: "city", row: null },
+  ai_calls: { where: `user_id = '${A}'`, set: "kind", row: { user_id: A, kind: "events" } },
 };
 
 // Only the given columns, so the rest get their defaults
@@ -49,12 +52,14 @@ let db;
 beforeAll(async () => {
   db = await localDatabase();
   await db.exec(`
-    insert into auth.users values ('${A}'), ('${B}'), ('${C}');
+    insert into beta_allowlist (email) values ('a@example.com'), ('b@example.com'), ('c@example.com');
+    insert into auth.users values ('${A}', 'a@example.com'), ('${B}', 'b@example.com'), ('${C}', 'c@example.com');
     insert into trips (id, user_id, destination) values ('${TRIP}', '${A}', 'Lisbon'), ('${B_TRIP}', '${B}', 'Rome');
     update profiles set phone = '555' where id = '${A}';
     insert into saved_travelers (owner_id, name) values ('${A}', 'Mum');
     insert into notifications (user_id, type) values ('${A}', 'joined'), ('${B}', 'made_editor');
     insert into travel_documents (user_id, kind) values ('${A}', 'passport');
+    insert into feedback (user_id, message) values ('${A}', 'Love it');
     insert into trip_members (trip_id, user_id, name) values ('${TRIP}', '${B}', 'B'), ('${TRIP}', '${C}', 'C');
     insert into trip_food_spots (trip_id, city) values ('${TRIP}', 'Lisbon');
     insert into trip_photos (trip_id, uploader_name, path, thumb_path, type, size) values ('${TRIP}', 'A', 'p', 't', 'image/jpeg', 1);
@@ -64,6 +69,7 @@ beforeAll(async () => {
     insert into trip_generations (user_id, trip_id) values ('${A}', '${TRIP}');
     insert into trip_votes (trip_id, user_id, target, target_key) values ('${TRIP}', '${A}', 'stop', 'k');
     insert into trip_suggestions (trip_id, suggested_by, suggested_by_name, day_key, place) values ('${TRIP}', '${A}', 'A', 'd1', '{}');
+    insert into ai_calls (user_id, kind, trip_id) values ('${A}', 'events', '${TRIP}');
     insert into food_spot_cache (country, city, spots) values ('Portugal', 'Lisbon', '[]');
     insert into storage.objects (bucket_id, name) values
       ('avatars', '${A}/avatar.jpg'), ('travel-documents', '${A}/doc'), ('trip-photos', '${TRIP}/photo');
@@ -86,6 +92,15 @@ describe("every table", () => {
       `select tablename, policyname from pg_policies where schemaname in ('public', 'storage') and (qual = 'true' or with_check = 'true')`
     );
     expect(rows).toEqual([]);
+  });
+
+  it("has no function the browser can call, and every function has a fixed search_path", async () => {
+    const { rows } = await db.query(`
+      select p.proname, has_function_privilege('anon', p.oid, 'execute') as anon,
+             has_function_privilege('authenticated', p.oid, 'execute') as signed_in,
+             coalesce(array_to_string(p.proconfig, ','), '') like '%search_path=%' as fixed_path
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'`);
+    expect(rows.filter((r) => r.anon || r.signed_in || !r.fixed_path)).toEqual([]);
   });
 
   it("gives signed-out visitors no privileges at all", async () => {
@@ -197,6 +212,14 @@ describe("the signed-in user's own data", () => {
       expect(await attempt(db, "update notifications set read_at = now() where read_at is null")).toBe(1);
       expect(await attempt(db, `update notifications set data = '{"x":1}'`)).toBe("denied");
       expect(await attempt(db, insertSql("notifications", { user_id: B, type: "x" }))).toBe("denied");
+    });
+  });
+
+  it("feedback: send as themselves (without reading it back); not as someone else", async () => {
+    await asB(async () => {
+      expect(await attempt(db, `insert into feedback (user_id, kind, message, page) values ('${B}', 'bug', 'The map is blank', '/trip/x')`)).toBe(1);
+      expect(await attempt(db, "insert into feedback (message) values ('user_id comes from the login')")).toBe(1);
+      expect(await attempt(db, "select * from feedback")).toBe("denied");
     });
   });
 

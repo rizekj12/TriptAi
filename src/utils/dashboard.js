@@ -1,6 +1,6 @@
 // Everything the dashboard derives from the user's trips
 import { tripStatus } from "./trips";
-import { tripRange, todayIso, daysBetween } from "./calendar";
+import { tripRange, todayIso, toIso, daysBetween } from "./calendar";
 import { getHotels } from "./reservations";
 
 // Splits trips into upcoming (not over yet: drafts and undated trips included), soonest
@@ -18,9 +18,21 @@ export function describeTrips(trips, today = todayIso()) {
   return { upcoming, past, next };
 }
 
-// Countdown for a trip: { mode: "before", days } or { mode: "during", day, of }
-export function countdown(range, today = todayIso()) {
-  if (range.start > today) return { mode: "before", days: daysBetween(today, range.start) };
+// Countdown to local midnight on the trip's start date, then the current trip day.
+export function countdown(range, now = new Date()) {
+  const startsAt = new Date(`${range.start}T00:00:00`);
+  const remainingMs = startsAt.getTime() - now.getTime();
+  if (remainingMs > 0) {
+    const remainingSeconds = Math.ceil(remainingMs / 1000);
+    return {
+      mode: "before",
+      days: Math.floor(remainingSeconds / 86_400),
+      hours: Math.floor((remainingSeconds % 86_400) / 3600),
+      minutes: Math.floor((remainingSeconds % 3600) / 60),
+      seconds: remainingSeconds % 60,
+    };
+  }
+  const today = toIso(now);
   return {
     mode: "during",
     day: daysBetween(range.start, today) + 1,
@@ -43,11 +55,13 @@ export const BADGE_TONES = {
   amber: "bg-mango-100 text-mango-900",
   red: "bg-red-100 text-red-800",
   slate: "bg-slate-100 text-slate-700",
+  // Light peach of the logo's gold "Ai"
+  peach: "bg-coral-100 text-coral-800",
 };
 
 // Pill shown on an upcoming trip: { label, tone }
 export function tripBadge({ status, range }, today = todayIso()) {
-  if (status === "draft") return { label: "Draft", tone: "slate" };
+  if (status === "draft") return { label: "Draft", tone: "peach" };
   if (status === "pending") return { label: "Generating…", tone: "amber" };
   if (status === "failed") return { label: "Failed", tone: "red" };
   if (!range) return { label: "Ready", tone: "green" };

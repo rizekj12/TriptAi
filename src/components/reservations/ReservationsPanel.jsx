@@ -6,7 +6,6 @@ import { useUpdateReservations } from "../../hooks/useTrips";
 import {
   BLANK_FLIGHT, BLANK_HOTEL, getFlights, getHotels, saveFlight, deleteFlight, saveHotel, deleteHotel, hasDetails,
 } from "../../utils/reservations";
-import { theme } from "../../utils/theme";
 
 function formatDate(iso) {
   if (!iso) return "";
@@ -46,7 +45,7 @@ function CodeChip({ code }) {
 
 function ReservationCard({ icon: Icon, title, badge, lines, code, emptyCodeHint, onEdit }) {
   return (
-    <div className={`flex gap-3 rounded-xl p-4 ${theme.sub}`}>
+    <div className="flex gap-3 border-b border-slate-300 py-4 last:border-b-0">
       <div className="mt-0.5 flex h-9 w-9 flex-none items-center justify-center rounded-full bg-brand-100 text-brand-700">
         <Icon size={18} />
       </div>
@@ -125,27 +124,27 @@ export function ReservationsView({ flights, hotels, save, saveChange, deleteChan
     (editing.kind === "flight" ? hasDetails(editing.value) : isTripHotel || !!editing.value.name?.trim());
 
   return (
-    <div className={`mx-auto max-w-3xl rounded-2xl p-6 shadow-xl ${theme.card}`}>
-      <div className={`mb-6 rounded-xl p-4 ${theme.header}`}>
-        <h2 className="text-2xl font-semibold">Reservations</h2>
-        <p className="mt-1 text-sm opacity-80">{subtitle}</p>
+    <div className="w-full">
+      <div className="border-b border-slate-300 pb-5">
+        <h2 className="text-lg font-extrabold">Reservations</h2>
+        <p className="mt-1 text-sm text-slate-600">{subtitle}</p>
       </div>
 
       {notice && (
-        <div className="mb-6 flex items-start gap-2 rounded-xl bg-brand-50 px-4 py-3 text-sm text-brand-900">
+        <div className="flex items-start gap-2 border-b border-slate-300 py-5 text-sm text-brand-900">
           <Lock size={16} className="mt-0.5 flex-none" />
           <p>{notice}</p>
         </div>
       )}
 
       {isLoading && (
-        <p className="mb-4 flex items-center gap-2 text-sm text-gray-500">
+        <p className="flex items-center gap-2 border-b border-slate-300 py-5 text-sm text-gray-500">
           <Loader2 size={15} className="animate-spin" /> Loading your reservations…
         </p>
       )}
 
       {/* Flights */}
-      <section>
+      <section className="border-b border-slate-300 py-5">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Flights</h3>
           <button
@@ -157,7 +156,7 @@ export function ReservationsView({ flights, hotels, save, saveChange, deleteChan
           </button>
         </div>
         {flights.length ? (
-          <div className="space-y-3">
+          <div>
             {flights.map((f) => (
               <ReservationCard
                 key={f.id}
@@ -175,14 +174,14 @@ export function ReservationsView({ flights, hotels, save, saveChange, deleteChan
             ))}
           </div>
         ) : (
-          <p className="rounded-xl border-2 border-dashed border-gray-200 px-4 py-6 text-center text-sm text-gray-500">
+          <p className="py-5 text-sm text-gray-500">
             No flights yet. Add yours to keep confirmation codes handy, even offline.
           </p>
         )}
       </section>
 
       {/* Hotels */}
-      <section className="mt-8">
+      <section className="border-b border-slate-300 py-5">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Hotels</h3>
           <button
@@ -194,7 +193,7 @@ export function ReservationsView({ flights, hotels, save, saveChange, deleteChan
           </button>
         </div>
         {hotels.length ? (
-          <div className="space-y-3">
+          <div>
             {hotels.map((h) => (
               <ReservationCard
                 key={h.id}
@@ -213,13 +212,13 @@ export function ReservationsView({ flights, hotels, save, saveChange, deleteChan
             ))}
           </div>
         ) : (
-          <p className="rounded-xl border-2 border-dashed border-gray-200 px-4 py-6 text-center text-sm text-gray-500">
+          <p className="py-5 text-sm text-gray-500">
             No hotels yet. Add one to keep its confirmation code with your trip.
           </p>
         )}
       </section>
 
-      {footnote && <p className="mt-6 text-center text-xs text-gray-500">{footnote}</p>}
+      {footnote && <p className="py-5 text-xs text-gray-500">{footnote}</p>}
 
       {/* Add / edit */}
       <Modal open={!!editing} onClose={close} className="max-w-lg max-h-[90vh] overflow-y-auto p-6">

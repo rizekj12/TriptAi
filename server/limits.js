@@ -4,6 +4,11 @@ import { createClient } from "@supabase/supabase-js";
 import { logger } from "./logger.js";
 
 export const DAILY_GENERATIONS = 4;
+// Every other Claude call (re-planning a day, more food spots, refreshing events) per account
+// per rolling 24 hours (issue #132). The 15-minute `ai` rate limit alone would still allow
+// about 1,900 a day.
+export const DAILY_AI_CALLS = 40;
+const AI_CALL_LABELS = { regenerate_day: "re-plans", food_spots: "food spot lookups", events: "event refreshes" };
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Itineraries allowed per account per rolling 24 hours. DAILY_GENERATION_LIMIT raises (or
@@ -29,7 +34,13 @@ export function dailyGenerationLimit(env = process.env) {
 const TOKEN_CACHE_MS = 60 * 1000;
 const TOKEN_CACHE_MAX = 1000;
 
-export function createGuards({ supabaseUrl, anonKey, serviceKey, dailyLimit = dailyGenerationLimit() }) {
+export function createGuards({
+  supabaseUrl,
+  anonKey,
+  serviceKey,
+  dailyLimit = dailyGenerationLimit(),
+  dailyAiLimit = DAILY_AI_CALLS,
+}) {
   const clientOptions = { auth: { persistSession: false, autoRefreshToken: false } };
   const auth = supabaseUrl && anonKey ? createClient(supabaseUrl, anonKey, clientOptions) : null;
   const admin = supabaseUrl && serviceKey ? createClient(supabaseUrl, serviceKey, clientOptions) : null;
@@ -128,5 +139,48 @@ export function createGuards({ supabaseUrl, anonKey, serviceKey, dailyLimit = da
     if (admin && id) await admin.from("trip_generations").delete().eq("id", id);
   }
 
-  return { identify, requireUser, limits, reserveGeneration, releaseGeneration };
+  // Middleware for a route that calls Claude: counts the call against the user's daily
+  // allowance, or answers 429 with when they can try again. `skip(req)` lets a request that
+  // won't call Claude (e.g. a homebase-only lookup) through without counting.
+  function dailyAi(kind, { skip = () => false } = {}) {
+    return async (req, res, next) => {
+      if (skip(req)) return next();
+      if (!req.user) return res.status(401).json({ error: "Please sign in" });
+      if (!admin) return res.status(500).json({ error: "AI limits aren't set up on the server (SUPABASE_SERVICE_ROLE_KEY missing)" });
+      const since = new Date(Date.now() - DAY_MS).toISOString();
+      const { data: recent, error } = await admin
+        .from("ai_calls")
+        .select("created_at")
+        .eq("user_id", req.user.id)
+        .gte("created_at", since)
+        .order("created_at");
+      if (error) {
+        logger.error({ err: error }, "Couldn't read AI call log");
+        return res.status(500).json({ error: "AI limits aren't set up on the server (apply supabase/migrations)" });
+      }
+      if (recent.length >= dailyAiLimit) {
+        const freesAt = new Date(recent[recent.length - dailyAiLimit].created_at).getTime() + DAY_MS;
+        const hours = Math.max(1, Math.ceil((freesAt - Date.now()) / (60 * 60 * 1000)));
+        logger.warn({ userId: req.user.id, kind }, "Daily AI limit reached");
+        return res.status(429).json({
+          error: `You've used today's ${dailyAiLimit} AI requests (${AI_CALL_LABELS[kind] || "AI requests"} and similar). You can make more in about ${hours} hour${hours === 1 ? "" : "s"}.`,
+        });
+      }
+      const { error: insertError } = await admin
+        .from("ai_calls")
+        .insert({
+          user_id: req.user.id,
+          kind,
+          trip_id: req.params?.tripId || req.body?.tripId ? String(req.params?.tripId || req.body?.tripId) : null,
+          created_at: new Date().toISOString(),
+        });
+      if (insertError) {
+        logger.error({ err: insertError }, "Couldn't record AI call");
+        return res.status(500).json({ error: "Something went wrong. Please try again." });
+      }
+      next();
+    };
+  }
+
+  return { identify, requireUser, limits, reserveGeneration, releaseGeneration, dailyAi };
 }

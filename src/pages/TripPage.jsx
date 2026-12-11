@@ -9,10 +9,9 @@ import ReservationsPanel from "../components/reservations/ReservationsPanel";
 import MyReservationsPanel from "../components/reservations/MyReservationsPanel";
 import CrewPanel from "../components/crew/CrewPanel";
 import PhotosPanel from "../components/photos/PhotosPanel";
-import TripHeader from "../components/trip/TripHeader";
+import TripHeader, { TripSectionTabs } from "../components/trip/TripHeader";
 import DayStrip from "../components/trip/DayStrip";
 import DayDetails from "../components/trip/DayDetails";
-import DayPager from "../components/trip/DayPager";
 import { useAuth } from "../context/AuthContext";
 import LoadingScreen from "../components/LoadingScreen";
 import GeneratingScreen from "../components/GeneratingScreen";
@@ -22,6 +21,7 @@ import { tripStatus } from "../utils/trips";
 import { describeDays } from "../utils/itineraryDays";
 import { todayIso } from "../utils/calendar";
 import { placeName, useHomeCountry } from "../utils/tripName";
+import FeedbackDialog from "../components/FeedbackDialog";
 
 const toMarker = (it, idx) =>
   it && it.coords
@@ -104,9 +104,8 @@ function FailedScreen({ tripId, formData, error, canRetry }) {
 // editor can change the itinerary, issue #38), or "guest" (no account: the same, opened from their personal link,
 // `guestToken`). `crew` is the guest's copy of who's going (signed-in viewers load it themselves).
 //
-// Layout (mobile first): navy header with the section tabs, then for the itinerary a day strip
-// (every day, with arrows) pinned to the top, the day's title, its map, the plan, and
-// previous/next day at the bottom. Swiping the plan left or right also changes day.
+// Layout (mobile first): trip overview with the day strip, then the day's plan and map.
+// Swiping the plan left or right also changes day.
 // ?section=food (etc.) and ?day=3 open straight on a section or day; without ?day it opens on
 // today if today is part of the trip.
 export function TripView({ tripId, itinerary, formData, foodSpots, homebases, viewer = "owner", crew, guestToken }) {
@@ -123,8 +122,8 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
     { id: "days", label: "Itinerary" },
     { id: "events", label: "Local events" },
     { id: "food", label: "Food spots" },
-    { id: "photos", label: "Photos" },
     { id: "reservations", label: viewer === "owner" ? "Reservations" : "My reservations" },
+    { id: "photos", label: "Photos" },
     { id: "crew", label: "Travel crew" },
   ];
   const section = sections.some((s) => s.id === searchParams.get("section")) ? searchParams.get("section") : "days";
@@ -152,8 +151,7 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
     if (i < 0 || i >= days.length) return;
     // Always in the URL, even day 1: without it the page would go back to today
     setParams({ day: String(i + 1) });
-    // Scrolled past the day's title (e.g. using previous/next at the bottom, or the pinned
-    // strip mid-way down): go back up so the new day starts at its title and map
+    // If the day's title is above the viewport, bring the new day back into view.
     if (dayTop.current && dayTop.current.getBoundingClientRect().top < 0) {
       dayTop.current.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -176,18 +174,55 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
   }, [activeDay, itinerary]);
 
   const meta = days[dayIndex];
+  const renderSectionPanel = () => {
+    if (section === "events") {
+      return (
+        <EventsPanel
+          tripId={tripId}
+          events={itinerary.events || []}
+          source={itinerary._events_source}
+          checkedAt={itinerary._events_checked_at}
+          cities={(formData.cities || []).map((c) => c.name).filter(Boolean)}
+          canRefresh={viewer === "owner"}
+        />
+      );
+    }
+    if (section === "reservations") {
+      // Everyone sees only their own codes: the organizer's live with the trip, a
+      // partner's in their own private list (server/memberReservations.js)
+      return viewer === "owner" ? (
+        <ReservationsPanel tripId={tripId} formData={formData} />
+      ) : (
+        <MyReservationsPanel tripId={tripId} guestToken={viewer === "guest" ? guestToken : undefined} />
+      );
+    }
+    if (section === "photos") {
+      return <PhotosPanel tripId={tripId} guestToken={viewer === "guest" ? guestToken : undefined} days={days} />;
+    }
+    if (section === "crew") {
+      return <CrewPanel tripId={tripId} destination={name} crew={crew} />;
+    }
+    return (
+      <FoodSpotsPanel
+        tripId={tripId}
+        cities={(formData.cities || []).map((c) => c.name).filter(Boolean)}
+        foodSpots={foodSpots}
+        homebases={homebases}
+        readOnly={viewer !== "owner"}
+        collab={collab}
+      />
+    );
+  };
+  const showMap = section !== "photos" && section !== "crew";
 
   return (
-    <div className="min-h-screen bg-page text-ink-800">
+    <div className="flex min-h-screen flex-col bg-page text-ink-800">
       <TripHeader
         tripId={tripId}
         formData={formData}
         days={days}
         viewer={viewer}
         crew={crew}
-        sections={sections}
-        section={section}
-        onSection={openSection}
         pdf={{
           download: () => pdf.mutate({ id: tripId, destination: formData.country, name, isOwner: viewer === "owner" }),
           busy: pdf.isPending,
@@ -195,37 +230,39 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
         }}
       />
 
-      <main className="mx-auto max-w-6xl px-3 pb-16 sm:px-6">
-        {section === "days" ? (
-          <>
-            <DayStrip days={days} index={dayIndex} onSelect={selectDay} />
-
-            <div ref={dayTop} className="scroll-mt-32 px-1 pb-3 pt-2 sm:pt-3">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-brand-700 sm:text-[13px]">
-                Day {meta.n} of {days.length}
-                {meta.longDate && ` · ${meta.longDate}`}
-                {meta.city && ` · ${meta.city}`}
-              </p>
-              <h2 className="mt-1 text-[22px] font-extrabold leading-tight tracking-tight sm:text-[28px]">{meta.title}</h2>
-            </div>
-
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={meta.key}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.2 }}
-                className="grid grid-cols-1 gap-4 md:grid-cols-5 md:gap-6"
-              >
-                {/* Map: big on desktop and kept in view while reading the plan */}
-                <div className="md:col-span-3">
-                  {/* isolate: Leaflet's layers use z-index up to 1000; keep them under the pinned day strip */}
-                  <div className="isolate md:sticky md:top-32">
-                    <DayMap items={mapItems} heightClass="h-[22rem] sm:h-96 md:h-[480px]" />
+      <main className="flex w-full flex-1 flex-col">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={`${section}-${meta.key}`}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+            className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-5"
+          >
+            <section
+              aria-label={section === "days" ? "Day itinerary" : "Trip section"}
+              className={`glass-strong px-4 pb-8 sm:px-6 md:px-8 ${showMap ? "md:col-span-2" : "md:col-span-5"}`}
+              {...(section === "days" ? swipe : {})}
+            >
+              <div className="sticky top-[70px] z-30 -mx-4 bg-white/95 px-4 pb-3 pt-4 backdrop-blur sm:top-[84px] sm:-mx-6 sm:px-6 md:top-[98px] md:-mx-8 md:px-8">
+                <TripSectionTabs sections={sections} section={section} onSection={openSection} />
+                {section !== "photos" && section !== "crew" && (
+                  <div className="mt-4">
+                    <DayStrip days={days} index={dayIndex} onSelect={selectDay} />
                   </div>
-                </div>
-                <div className="md:col-span-2" {...swipe}>
+                )}
+              </div>
+              {section === "days" ? (
+                <>
+                  <div ref={dayTop} className="scroll-mt-4 px-1 pb-3">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-brand-700 sm:text-[13px]">
+                      Day {meta.n} of {days.length}
+                      {meta.longDate && ` · ${meta.longDate}`}
+                      {meta.city && ` · ${meta.city}`}
+                    </p>
+                    <h2 className="mt-1 text-[22px] font-extrabold leading-tight tracking-tight sm:text-[28px]">{meta.title}</h2>
+                  </div>
                   <DayDetails
                     day={activeDay}
                     spots={itinerary.spots}
@@ -235,50 +272,44 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
                     country={formData.country}
                     collab={collab}
                   />
-                </div>
-              </motion.div>
-            </AnimatePresence>
-
-            <div className="mt-6">
-              <DayPager days={days} index={dayIndex} onSelect={selectDay} />
-            </div>
-          </>
-        ) : (
-          <div className="pt-4 sm:pt-6">
-            {section === "events" ? (
-              <EventsPanel
-                tripId={tripId}
-                events={itinerary.events || []}
-                source={itinerary._events_source}
-                checkedAt={itinerary._events_checked_at}
-                cities={(formData.cities || []).map((c) => c.name).filter(Boolean)}
-                canRefresh={viewer === "owner"}
-              />
-            ) : section === "reservations" ? (
-              // Everyone sees only their own codes: the organizer's live with the trip, a
-              // partner's in their own private list (server/memberReservations.js)
-              viewer === "owner" ? (
-                <ReservationsPanel tripId={tripId} formData={formData} />
+                </>
               ) : (
-                <MyReservationsPanel tripId={tripId} guestToken={viewer === "guest" ? guestToken : undefined} />
-              )
-            ) : section === "photos" ? (
-              <PhotosPanel tripId={tripId} guestToken={viewer === "guest" ? guestToken : undefined} days={days} />
-            ) : section === "crew" ? (
-              <CrewPanel tripId={tripId} destination={name} crew={crew} />
-            ) : (
-              <FoodSpotsPanel
-                tripId={tripId}
-                cities={(formData.cities || []).map((c) => c.name).filter(Boolean)}
-                foodSpots={foodSpots}
-                homebases={homebases}
-                readOnly={viewer !== "owner"}
-                collab={collab}
-              />
+                renderSectionPanel()
+              )}
+            </section>
+            {showMap && (
+              <section
+                aria-label={section === "days" ? "Day map" : "Trip map"}
+                className="md:col-span-3"
+              >
+                <div className="md:sticky md:top-[98px] md:h-[calc(100vh-98px)]">
+                  <DayMap
+                    items={mapItems}
+                    edgeToEdge
+                    heightClass="h-[22rem] sm:h-96 md:h-full md:min-h-[360px]"
+                  />
+                </div>
+              </section>
             )}
-          </div>
-        )}
+          </motion.div>
+        </AnimatePresence>
+
+        {/* Beta testers (issue #138); guests have no account to send it from */}
+        {viewer !== "guest" && <FeedbackLink />}
       </main>
+    </div>
+  );
+}
+
+function FeedbackLink() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-10 text-center text-sm text-slate-600">
+      Something off with this trip?{" "}
+      <button type="button" onClick={() => setOpen(true)} className="min-h-[44px] font-bold text-orchid-800 underline">
+        Send feedback
+      </button>
+      <FeedbackDialog open={open} onClose={() => setOpen(false)} />
     </div>
   );
 }

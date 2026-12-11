@@ -5,6 +5,12 @@ import AuthLayout, { AuthInput, AuthMessage, AuthButton } from "./AuthLayout";
 
 const MIN_PASSWORD = 8;
 
+// Sign-up is invite-only during the beta (issue #136). The database refuses other emails, and
+// Supabase Auth reports that as "Database error saving new user".
+const PRIVATE_BETA_MESSAGE =
+  "TriptAi is in private beta, and this email isn't on the invite list yet. If you were invited, use the email you gave the organizer. If someone shared a trip with you, you can still join it as a guest.";
+const isBetaRefusal = (msg) => /private beta|database error saving new user/i.test(msg || "");
+
 // If a Google sign-in failed or was cancelled, Supabase sends the user back with
 // ?error_description=... (or #error_description=...). Read it once and tidy the URL.
 function takeOAuthError() {
@@ -12,9 +18,9 @@ function takeOAuthError() {
   const description = params.get("error_description");
   if (!description) return "";
   window.history.replaceState(null, "", window.location.pathname);
-  return /access_denied|cancel/i.test(params.get("error") || "")
-    ? "Google sign-in was cancelled."
-    : description.replace(/\+/g, " ");
+  const text = description.replace(/\+/g, " ");
+  if (isBetaRefusal(text)) return PRIVATE_BETA_MESSAGE;
+  return /access_denied|cancel/i.test(params.get("error") || "") ? "Google sign-in was cancelled." : text;
 }
 
 function GoogleLogo() {
@@ -31,6 +37,7 @@ function GoogleLogo() {
 // Supabase's messages, reworded for people
 function friendlyError(error) {
   const msg = error?.message || "";
+  if (isBetaRefusal(msg)) return PRIVATE_BETA_MESSAGE;
   if (/invalid login credentials/i.test(msg)) return "That email and password don't match.";
   if (/already registered|already been registered/i.test(msg)) return "An account with this email already exists. Try signing in.";
   if (/email not confirmed/i.test(msg)) return "Please confirm your email first — check your inbox for the link.";
@@ -39,8 +46,8 @@ function friendlyError(error) {
 }
 
 // Sign in, create an account, or request a password-reset email
-export default function AuthScreen() {
-  const [mode, setMode] = useState("signin"); // "signin" | "signup" | "forgot"
+export default function AuthScreen({ initialMode = "signin" }) {
+  const [mode, setMode] = useState(initialMode); // "signin" | "signup" | "forgot"
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -125,7 +132,7 @@ export default function AuthScreen() {
 
   if (confirmEmailFor) {
     return (
-      <AuthLayout>
+      <AuthLayout backHome>
         <div className="text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-white/20">
             <MailCheck size={28} />
@@ -150,7 +157,7 @@ export default function AuthScreen() {
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout backHome>
       {mode === "forgot" ? (
         <form onSubmit={onForgot} className="space-y-4">
           <div>
@@ -169,7 +176,7 @@ export default function AuthScreen() {
       ) : (
         <>
           {/* Sign in / Create account tabs */}
-          <div className="mb-6 grid grid-cols-2 rounded-xl bg-[#213d43] p-1 text-sm font-semibold">
+          <div className="mb-6 grid grid-cols-2 rounded-xl bg-[#2f3e42] p-1 text-sm font-semibold">
             {[
               ["signin", "Sign in"],
               ["signup", "Create account"],
@@ -189,7 +196,7 @@ export default function AuthScreen() {
             type="button"
             onClick={onGoogle}
             disabled={busy}
-            className="flex w-full items-center justify-center gap-3 rounded-xl border-2 border-white/70 py-3 text-[15px] font-medium text-white transition hover:bg-white/10 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-3 rounded-xl border-2 border-white/60 py-3 text-[15px] font-medium text-white transition hover:bg-white/10 disabled:opacity-60"
           >
             <GoogleLogo />
             Continue with Google
@@ -225,6 +232,15 @@ export default function AuthScreen() {
             <AuthButton busy={busy} busyLabel={mode === "signup" ? "Creating account…" : "Signing in…"}>
               {mode === "signup" ? "Create account" : "Sign in"}
             </AuthButton>
+            {mode === "signup" && (
+              <p className="text-center text-xs text-white/70">
+                See{" "}
+                <a href="/privacy" className="text-[#ebbd88] underline hover:text-[#f1c999]">
+                  what we store and why
+                </a>
+                .
+              </p>
+            )}
           </form>
         </>
       )}

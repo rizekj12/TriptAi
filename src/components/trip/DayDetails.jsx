@@ -7,7 +7,7 @@ import { useEditItinerary } from "../../hooks/useTrips";
 import { hasCrew } from "../../utils/collab";
 import { gmaps } from "../../utils/helpers";
 
-const card = "glass rounded-3xl p-5 shadow-[0_6px_20px_rgba(15,23,42,0.06)] sm:p-6";
+const section = "border-b border-slate-300 py-5 first:pt-0 last:border-b-0";
 
 // One day's plan: the stops in order (numbered like the map's pins, joined by a line), tips,
 // and where the travelers sleep that night. The organizer (`canEdit`, with `tripId`) can tick
@@ -25,8 +25,8 @@ export default function DayDetails({ day, spots, canEdit = false, tripId, days =
   const notes = day.notes || [];
 
   return (
-    <div className="space-y-4">
-      <section className={card} aria-labelledby="day-plan">
+    <div>
+      <section className={section} aria-labelledby="day-plan">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h3 id="day-plan" className="text-lg font-extrabold">The plan</h3>
           {canEdit && (
@@ -124,7 +124,7 @@ export default function DayDetails({ day, spots, canEdit = false, tripId, days =
       {crew && !editing && <DaySuggestions tripId={tripId} day={day} country={country} collab={crew} />}
 
       {notes.length > 0 && (
-        <section className={card} aria-labelledby="day-tips">
+        <section className={section} aria-labelledby="day-tips">
           <h3 id="day-tips" className="mb-2 text-lg font-extrabold">Tips</h3>
           <ul className="list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed text-slate-700">
             {notes.map((n, i) => (
@@ -135,7 +135,7 @@ export default function DayDetails({ day, spots, canEdit = false, tripId, days =
       )}
 
       {day.rainyDayBackup && (
-        <section className={card} aria-labelledby="day-rain">
+        <section className={section} aria-labelledby="day-rain">
           <h3 id="day-rain" className="mb-2 flex items-center gap-2 text-lg font-extrabold">
             <CloudRain size={18} className="text-azure-700" aria-hidden="true" /> If it rains
           </h3>
@@ -144,20 +144,20 @@ export default function DayDetails({ day, spots, canEdit = false, tripId, days =
       )}
 
       {day.hotel?.name && (
-        <section className="flex items-center gap-3.5 rounded-3xl bg-brand-600 p-5 text-white">
-          <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-white/10">
+        <section className={`${section} flex items-center gap-3.5`}>
+          <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-brand-100 text-brand-700">
             <BedDouble size={20} aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-mango-300">Tonight</p>
-            <p className="truncate font-extrabold">{day.hotel.name}</p>
-            {day.hotel.address && <p className="truncate text-sm text-brand-100">{day.hotel.address}</p>}
+            <p className="text-xs font-extrabold uppercase tracking-wider text-brand-700">Tonight</p>
+            <p className="truncate font-extrabold text-slate-900">{day.hotel.name}</p>
+            {day.hotel.address && <p className="truncate text-sm text-slate-600">{day.hotel.address}</p>}
           </div>
           <a
             href={gmaps(`${day.hotel.name} ${day.hotel.address || ""}`)}
             target="_blank"
             rel="noreferrer"
-            className="flex-none rounded-xl bg-white/10 px-3 py-2 text-sm font-bold ring-1 ring-white/25 hover:bg-white/20"
+            className="flex-none rounded-xl px-3 py-2 text-sm font-bold text-brand-800 ring-1 ring-brand-200 hover:bg-brand-50"
           >
             Maps
           </a>
