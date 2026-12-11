@@ -4,6 +4,7 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 
 const signUp = vi.fn();
 vi.mock("../../utils/supabase", () => ({
@@ -19,7 +20,7 @@ describe("AuthScreen during the private beta", () => {
 
   it("explains the invite list when sign-up is refused", async () => {
     signUp.mockResolvedValue({ data: {}, error: { message: "Database error saving new user" } });
-    render(<AuthScreen />);
+    render(<AuthScreen />, { wrapper: MemoryRouter });
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     fireEvent.change(screen.getByLabelText(/name/i), { target: { value: "Sam" } });
     fireEvent.change(screen.getByLabelText(/email/i), { target: { value: "sam@example.com" } });
@@ -31,7 +32,7 @@ describe("AuthScreen during the private beta", () => {
 
   it("explains it after a refused Google sign-up too", () => {
     window.history.replaceState(null, "", "/?error=server_error&error_description=Database+error+saving+new+user");
-    render(<AuthScreen />);
+    render(<AuthScreen />, { wrapper: MemoryRouter });
     expect(screen.getByText(/private beta/i)).toBeInTheDocument();
   });
 });

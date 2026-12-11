@@ -4,15 +4,15 @@ import { Plus, Trash2, MoreVertical, RotateCcw, Download, Loader2, Compass, LogO
 import { useTrips, useDeleteTrip, useStartGeneration, useDownloadPdf } from "../hooks/useTrips";
 import { useClickOutside } from "../hooks/useClickOutside";
 import { useAuth } from "../context/AuthContext";
-import { tripName, useHomeCountry } from "../utils/tripName";
+import { tripName, tripCities, useHomeCountry } from "../utils/tripName";
 import AppHeader from "../components/AppHeader";
 import BottomTabBar from "../components/BottomTabBar";
 import TripThumb from "../components/dashboard/TripThumb";
 import NextTripCard from "../components/dashboard/NextTripCard";
 import FirstTripHero from "../components/dashboard/FirstTripHero";
-import { MiniCalendar, TravelStats, TripIdeas, HeadingIcon } from "../components/dashboard/Sidebar";
+import { TravelStats, TripIdeas, HeadingIcon } from "../components/dashboard/Sidebar";
 import { getCountryFlagOnly } from "../utils/countryFlags";
-import { formatRange, monthOf, todayIso } from "../utils/calendar";
+import { formatRange } from "../utils/calendar";
 import { describeTrips, tripBadge, travelStats, firstName, BADGE_TONES } from "../utils/dashboard";
 
 // ⋮ menu; `actions` is a list of { label, icon, onClick, danger? }. `busy` swaps the dots
@@ -52,8 +52,6 @@ function TripCardMenu({ actions, disabled, busy, onPhoto = false }) {
   );
 }
 
-const card = "glass rounded-3xl p-5 shadow-[0_6px_20px_rgba(15,23,42,0.05)] sm:p-6";
-
 export default function DashboardPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -68,9 +66,6 @@ export default function DashboardPage() {
   const { upcoming, past, next } = useMemo(() => describeTrips(trips), [trips]);
   const stats = useMemo(() => travelStats(past), [past]);
   const name = firstName(user);
-  // The mini calendar shows the next trip's month, or this month
-  const today = todayIso();
-  const calendarMonth = monthOf(next && next.range.start > today ? next.range.start : today);
 
   // Trips friends invited the user to (supabase/migrations): view-only, so no Retry/Delete
   const isShared = (trip) => trip.user_id && trip.user_id !== user?.id;
@@ -105,47 +100,49 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="min-h-screen bg-page pb-24 text-ink-800 sm:pb-0">
-      <AppHeader />
+    <div className="min-h-screen overflow-x-clip bg-white pb-24 text-ink-800 sm:pb-0">
+      <AppHeader sticky quizStyle />
 
       {loading ? (
-        <div className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6">
-          <div className="h-8 w-64 animate-pulse rounded-lg bg-slate-200" />
-          <div className="h-72 animate-pulse rounded-3xl bg-slate-200" />
-          <div className="h-48 animate-pulse rounded-3xl bg-slate-200" />
+        <div className="space-y-6 px-4 py-7 sm:px-6">
+          <div className="h-8 w-64 animate-pulse bg-slate-100" />
+          <div className="h-72 animate-pulse border-y border-slate-200 bg-slate-100" />
+          <div className="h-48 animate-pulse border-y border-slate-200 bg-slate-100" />
         </div>
       ) : trips.length === 0 ? (
         <FirstTripHero name={name} />
       ) : (
-        <div className="mx-auto flex max-w-7xl flex-wrap items-start gap-6 px-4 py-7 sm:px-6">
+        <div className="grid grid-cols-1 px-4 py-7 sm:px-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <p className="border-b-2 border-brand-100 pb-5 font-logo text-2xl font-extrabold tracking-normal [font-synthesis:none] lg:col-span-2">
+            Welcome back{name ? `, ${name}` : ""}
+          </p>
+
+          {next ? (
+            <NextTripCard
+              entry={next}
+              onDownloadPdf={() => pdf.mutate(next.trip)}
+              downloading={pdfTripId === next.trip.id}
+              isOwner={!isShared(next.trip)}
+            />
+          ) : (
+            <section className="col-span-full flex flex-wrap items-center gap-5 border-b-2 border-brand-100 py-5">
+              <span className="flex h-14 w-14 flex-none items-center justify-center bg-orchid-100 text-orchid-700">
+                <Compass size={28} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h1 className="text-xl font-extrabold">Nothing booked yet — where to next?</h1>
+                <p className="text-slate-600">Plan your next trip and we'll count down the days with you.</p>
+              </div>
+              <Link to="/new" className="rounded-xl bg-orchid-600 px-5 py-3 font-bold text-white transition hover:bg-orchid-700">
+                New itinerary
+              </Link>
+            </section>
+          )}
+
           {/* Main column */}
-          <main className="min-w-0 flex-[999_1_620px] space-y-6">
-            <p className="font-logo text-2xl font-extrabold tracking-normal [font-synthesis:none]">Welcome back{name ? `, ${name}` : ""}</p>
-
-            {next ? (
-              <NextTripCard
-                entry={next}
-                onDownloadPdf={() => pdf.mutate(next.trip)}
-                downloading={pdfTripId === next.trip.id}
-                isOwner={!isShared(next.trip)}
-              />
-            ) : (
-              <section className="flex flex-wrap items-center gap-5 glass rounded-3xl p-6 shadow-[0_10px_30px_rgba(15,23,42,0.08)]">
-                <span className="flex h-14 w-14 flex-none items-center justify-center rounded-2xl bg-orchid-100 text-orchid-700">
-                  <Compass size={28} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h1 className="text-xl font-extrabold">Nothing booked yet — where to next?</h1>
-                  <p className="text-slate-600">Plan your next trip and we'll count down the days with you.</p>
-                </div>
-                <Link to="/new" className="rounded-xl bg-orchid-600 px-5 py-3 font-bold text-white transition hover:bg-orchid-700">
-                  New itinerary
-                </Link>
-              </section>
-            )}
-
+          <main className="min-w-0 border-b-2 border-brand-100 lg:border-b-0 lg:border-r-2 lg:pr-6">
             {/* Upcoming trips */}
-            <section className={card}>
+            <section className="border-b-2 border-brand-100 py-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 text-xl font-extrabold">
                   <HeadingIcon icon={Plane} />
@@ -161,7 +158,7 @@ export default function DashboardPage() {
                 </Link>
               </div>
               {upcoming.length ? (
-                <ul className="mt-3">
+                <ul className="mt-3 border-t-2 border-brand-100">
                   {upcoming.map((entry) => {
                     const { trip, range, status } = entry;
                     const badge = tripBadge(entry);
@@ -170,10 +167,11 @@ export default function DashboardPage() {
                       <li
                         key={trip.id}
                         {...openProps(entry)}
-                        className="flex cursor-pointer items-center gap-4 border-t border-slate-100 px-1 py-3 transition hover:bg-slate-50"
+                        className="flex cursor-pointer items-center gap-4 border-b-2 border-brand-100 px-1 py-3 transition hover:bg-slate-50"
                       >
                         <TripThumb
                           country={trip.destination}
+                          cities={tripCities(trip)}
                           className={`h-16 w-24 flex-none rounded-xl ${status === "draft" ? "opacity-70" : ""}`}
                           flagSize="text-2xl"
                         />
@@ -200,53 +198,51 @@ export default function DashboardPage() {
                   })}
                 </ul>
               ) : (
-                <p className="mt-4 rounded-2xl border-2 border-dashed border-slate-200 px-4 py-6 text-center text-slate-600">
+                <p className="mt-4 border-t-2 border-brand-100 py-5 text-slate-600">
                   No upcoming trips. Start one with <span className="font-semibold">New itinerary</span>.
                 </p>
               )}
             </section>
+          </main>
 
+          {/* Sidebar */}
+          <aside className="flex min-w-0 flex-col lg:pl-6">
+            <TravelStats stats={stats} />
             {/* Past trips */}
-            <section className="rounded-3xl bg-slate-200/80 p-5 text-slate-900 sm:p-6">
-              <h2 className="flex items-center gap-2 text-xl font-extrabold">
+            <section className="border-b-2 border-brand-100 py-5">
+              <h2 className="flex items-center gap-2 text-lg font-extrabold">
                 <HeadingIcon icon={History} filled={false} />
                 Past trips
-                <span className="rounded-full bg-white/60 px-2.5 py-0.5 text-sm text-slate-700">{past.length}</span>
+                <span className="px-2.5 py-0.5 text-sm text-slate-700">{past.length}</span>
               </h2>
               {past.length ? (
-                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]">
+                <ul className="mt-3">
                   {past.map((entry) => {
                     const { trip, range } = entry;
                     return (
-                      <div key={trip.id} {...openProps(entry)} className="group relative cursor-pointer glass overflow-hidden rounded-2xl">
-                        <div className="h-24 overflow-hidden">
-                          <TripThumb country={trip.destination} muted className="h-24 w-full transition group-hover:scale-105" flagSize="text-4xl" />
-                        </div>
-                        <div className="absolute right-2 top-2">
-                          <TripCardMenu actions={menuActions(entry)} disabled={deletingId === trip.id} busy={pdfTripId === trip.id} onPhoto />
-                        </div>
-                        <div className="px-3 py-2.5">
-                          <div className="truncate text-sm font-bold">
+                      <li
+                        key={trip.id}
+                        {...openProps(entry)}
+                        className="flex cursor-pointer items-center gap-3 border-t-2 border-brand-100 py-3 transition hover:bg-slate-50"
+                      >
+                        <TripThumb country={trip.destination} cities={tripCities(trip)} muted className="h-14 w-14 flex-none rounded-xl" flagSize="text-3xl" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-bold">
                             {getCountryFlagOnly(trip.destination)} {tripName(trip, homeCountry)}
-                          </div>
-                          <div className="text-xs text-slate-600">
+                          </span>
+                          <span className="block text-xs text-slate-600">
                             {new Date(`${range.start}T00:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
-                          </div>
-                        </div>
-                      </div>
+                          </span>
+                        </span>
+                        <TripCardMenu actions={menuActions(entry)} disabled={deletingId === trip.id} busy={pdfTripId === trip.id} />
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               ) : (
-                <p className="mt-3 text-slate-600">Trips you've taken will show up here.</p>
+                <p className="mt-3 border-t-2 border-brand-100 py-3 text-slate-600">Trips you've taken will show up here.</p>
               )}
             </section>
-          </main>
-
-          {/* Sidebar (below the main column on phones) */}
-          <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-6">
-            <MiniCalendar month={calendarMonth} trips={upcoming.concat(past)} />
-            <TravelStats stats={stats} />
             <TripIdeas exclude={upcoming.map((t) => t.trip.destination)} />
           </aside>
         </div>

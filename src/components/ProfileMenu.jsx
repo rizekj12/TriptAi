@@ -4,6 +4,7 @@ import { LogOut, User, ChevronDown, MessageSquareHeart } from "lucide-react";
 import { supabase } from "../utils/supabase";
 import { useAuth } from "../context/AuthContext";
 import { useClickOutside } from "../hooks/useClickOutside";
+import NavSquiggle from "./NavSquiggle";
 import FeedbackDialog from "./FeedbackDialog";
 
 // "Joshua Rizek" -> "Joshua R."; Google accounts use `name`; falls back to the email's username
@@ -15,7 +16,7 @@ function shortName(user) {
   return last ? `${first} ${last[0].toUpperCase()}.` : first;
 }
 
-export default function ProfileMenu() {
+export default function ProfileMenu({ tone = "dark" }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -24,25 +25,42 @@ export default function ProfileMenu() {
 
   const avatarUrl = user?.user_metadata?.avatar_url;
   const name = shortName(user);
+  const quizStyle = tone === "quiz";
 
   return (
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-2 group"
+        className={
+          quizStyle
+            ? "group relative flex items-center gap-2 px-2 py-1 text-[#2b4142] transition hover:text-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+            : "flex items-center gap-2 group"
+        }
         aria-label="Profile menu"
       >
         {/* Circle avatar */}
-        <div className="w-10 h-10 rounded-full overflow-hidden ring-2 ring-brand-100 group-hover:ring-brand-300 transition bg-brand-500 flex items-center justify-center shadow-lg flex-shrink-0">
+        <div
+          className={`flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-full ring-2 transition ${
+            quizStyle
+              ? "bg-transparent text-[#2b4142] shadow-none ring-transparent group-hover:ring-brand-300"
+              : "bg-brand-500 shadow-lg ring-brand-100 group-hover:ring-brand-300"
+          }`}
+        >
           {avatarUrl
             ? <img src={avatarUrl} alt="avatar" className="w-full h-full object-cover" />
             : <User size={20} className="text-white" />
           }
         </div>
         {name && (
-          <span className="hidden max-w-[8rem] truncate text-sm font-semibold text-slate-800 sm:inline">{name}</span>
+          <span className={`hidden max-w-[8rem] truncate text-sm font-semibold sm:inline ${quizStyle ? "text-[#2b4142]" : "text-slate-800"}`}>
+            {name}
+          </span>
         )}
-        <ChevronDown size={14} className="text-slate-400 group-hover:text-slate-700 transition" />
+        <ChevronDown
+          size={14}
+          className={`transition ${quizStyle ? "text-[#2b4142]/80 group-hover:text-brand-700" : "text-slate-400 group-hover:text-slate-700"}`}
+        />
+        {quizStyle && <NavSquiggle />}
       </button>
 
       {open && (

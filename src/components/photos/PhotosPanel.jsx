@@ -5,7 +5,6 @@ import CrewAvatar from "../crew/CrewAvatar";
 import { useTripPhotos, useAddTripPhoto, useUpdateTripPhoto, useDeleteTripPhoto } from "../../hooks/useTripPhotos";
 import { preparePhoto, guessDay } from "../../utils/photoFile";
 import { groupByDay, dayLabel } from "../../utils/photos";
-import { theme } from "../../utils/theme";
 
 const MAX_CAPTION = 200;
 
@@ -59,11 +58,11 @@ export default function PhotosPanel({ tripId, guestToken, days }) {
   );
 
   return (
-    <div className={`mx-auto max-w-5xl rounded-2xl p-3 shadow-xl sm:p-6 ${theme.card}`}>
-      <div className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl p-4 ${theme.header}`}>
+    <div className="w-full">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-300 py-5">
         <div>
-          <h2 className="text-2xl font-semibold">Trip photos</h2>
-          <p className="mt-1 text-sm opacity-80">
+          <h2 className="text-lg font-extrabold">Trip photos</h2>
+          <p className="mt-1 text-sm text-slate-600">
             Everyone on this trip can see and add photos
             {photos.length > 0 && ` · ${photos.length} photo${photos.length === 1 ? "" : "s"}`}
           </p>
@@ -73,7 +72,7 @@ export default function PhotosPanel({ tripId, guestToken, days }) {
       </div>
 
       {failures.length > 0 && (
-        <div role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+        <div role="alert" className="border-b border-slate-300 py-5 text-sm text-red-700">
           <div className="flex items-start justify-between gap-2">
             <p className="font-semibold">
               {failures.length === 1 ? "One photo couldn't be added" : `${failures.length} photos couldn't be added`}
@@ -95,9 +94,9 @@ export default function PhotosPanel({ tripId, guestToken, days }) {
           <Loader2 className="mx-auto animate-spin" />
         </div>
       ) : album.isError ? (
-        <p className="py-8 text-center text-sm text-red-600">Couldn't load the photos: {album.error.message}</p>
+        <p className="border-b border-slate-300 py-5 text-sm text-red-600">Couldn't load the photos: {album.error.message}</p>
       ) : photos.length === 0 ? (
-        <div className="px-4 py-12 text-center">
+        <div className="border-b border-slate-300 py-8 text-center">
           <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-coral-100 text-coral-600">
             <Camera size={26} />
           </span>
@@ -107,9 +106,9 @@ export default function PhotosPanel({ tripId, guestToken, days }) {
           </p>
         </div>
       ) : (
-        <div className="space-y-5">
+        <div>
           {groups.map((g) => (
-            <section key={g.key} aria-label={g.title || "Photos"}>
+            <section key={g.key} aria-label={g.title || "Photos"} className="border-b border-slate-300 py-5">
               {g.title && <h3 className="mb-2 px-1 text-xs font-extrabold uppercase tracking-wider text-orchid-700">{g.title}</h3>}
               <ul className="grid grid-cols-3 gap-1 sm:grid-cols-4 sm:gap-2 md:grid-cols-5">
                 {g.photos.map((p) => (
