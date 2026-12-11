@@ -28,7 +28,7 @@ const SECTIONS = [
       ["Travel partners", "the people on your trips, and the travelers you save for next time."],
       [
         "Usage",
-        "how many itineraries and other AI requests you've made in the last day (to keep costs in check), and error logs so we can fix problems.",
+        "how many itineraries and other AI requests you've made in the last day (to keep costs in check), and error reports so we can fix problems.",
       ],
     ],
   },
@@ -54,6 +54,7 @@ const SECTIONS = [
       ["Geoapify", "finds places, hotels and addresses on the map."],
       ["Ticketmaster", "finds local events for your trip's cities and dates."],
       ["Railway", "runs the TriptAi website and server."],
+      ["Sentry", "receives a report when something breaks: the error, the page and your account id. Nothing you typed."],
     ],
   },
 ];
