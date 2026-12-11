@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Camera, Loader2, User, UserRound, ShieldAlert, IdCard, Users } from "lucide-react";
+import { ArrowLeft, Camera, Loader2, User, UserRound, ShieldAlert, IdCard, Users, Settings } from "lucide-react";
 import { supabase } from "../utils/supabase";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
@@ -10,6 +10,7 @@ import AboutSection from "../components/profile/AboutSection";
 import SafetySection from "../components/profile/SafetySection";
 import DocumentsSection from "../components/profile/DocumentsSection";
 import TravelersSection from "../components/profile/TravelersSection";
+import AccountSection from "../components/profile/AccountSection";
 import { useProfile, useDocuments } from "../hooks/useProfile";
 import { useTrips } from "../hooks/useTrips";
 import { tripStatus } from "../utils/trips";
@@ -19,6 +20,7 @@ const TABS = [
   { id: "safety", label: "Safety & accessibility", Icon: ShieldAlert, iconClass: "bg-coral-100 text-coral-800" },
   { id: "documents", label: "Travel documents", Icon: IdCard, iconClass: "bg-brand-100 text-brand-800" },
   { id: "travelers", label: "Saved travelers", Icon: Users, iconClass: "bg-mango-100 text-mango-800" },
+  { id: "account", label: "Account & privacy", Icon: Settings, iconClass: "bg-slate-100 text-slate-700" },
 ];
 
 // What counts toward "Profile N% complete", in the order we nudge for them
@@ -149,6 +151,8 @@ export default function ProfilePage() {
               <DocumentsSection />
             ) : tab === "travelers" ? (
               <TravelersSection />
+            ) : tab === "account" ? (
+              <AccountSection />
             ) : profile.isLoading ? (
               <div className="py-16 text-center text-slate-400">
                 <Loader2 className="mx-auto animate-spin" />

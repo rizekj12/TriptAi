@@ -232,6 +232,15 @@ export default function AuthScreen() {
             <AuthButton busy={busy} busyLabel={mode === "signup" ? "Creating account…" : "Signing in…"}>
               {mode === "signup" ? "Create account" : "Sign in"}
             </AuthButton>
+            {mode === "signup" && (
+              <p className="text-center text-xs text-white/70">
+                See{" "}
+                <a href="/privacy" className="text-[#ebbd88] underline hover:text-[#f1c999]">
+                  what we store and why
+                </a>
+                .
+              </p>
+            )}
           </form>
         </>
       )}

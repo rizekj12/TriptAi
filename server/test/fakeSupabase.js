@@ -155,6 +155,12 @@ function createClient() {
           const user = users.get(id);
           return { data: { user: user ? clone(user) : null }, error: null };
         },
+        // Removes the login only: the test checks the rows the real database would cascade
+        async deleteUser(id) {
+          if (!users.has(id)) return { data: null, error: { message: "User not found" } };
+          users.delete(id);
+          return { data: {}, error: null };
+        },
       },
     },
     channel: () => ({ on() { return this; }, subscribe() { return this; } }),
@@ -176,6 +182,12 @@ function createClient() {
             data: paths.map((p) => ({ path: p, signedUrl: files.has(`${bucket}/${p}`) ? `https://fake.storage/${bucket}/${p}?expires=${expiresIn}` : null, error: null })),
             error: null,
           };
+        },
+        // Files directly inside a folder
+        async list(folder = "") {
+          const prefix = `${bucket}/${folder ? `${folder}/` : ""}`;
+          const names = [...files.keys()].filter((k) => k.startsWith(prefix) && !k.slice(prefix.length).includes("/"));
+          return { data: names.map((k) => ({ name: k.slice(prefix.length) })), error: null };
         },
         async remove(paths) {
           paths.forEach((p) => files.delete(`${bucket}/${p}`));
