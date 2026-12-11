@@ -22,6 +22,7 @@ import { tripStatus } from "../utils/trips";
 import { describeDays } from "../utils/itineraryDays";
 import { todayIso } from "../utils/calendar";
 import { placeName, useHomeCountry } from "../utils/tripName";
+import FeedbackDialog from "../components/FeedbackDialog";
 
 const toMarker = (it, idx) =>
   it && it.coords
@@ -278,7 +279,23 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
             )}
           </div>
         )}
+
+        {/* Beta testers (issue #138); guests have no account to send it from */}
+        {viewer !== "guest" && <FeedbackLink />}
       </main>
+    </div>
+  );
+}
+
+function FeedbackLink() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-10 text-center text-sm text-slate-600">
+      Something off with this trip?{" "}
+      <button type="button" onClick={() => setOpen(true)} className="min-h-[44px] font-bold text-orchid-800 underline">
+        Send feedback
+      </button>
+      <FeedbackDialog open={open} onClose={() => setOpen(false)} />
     </div>
   );
 }

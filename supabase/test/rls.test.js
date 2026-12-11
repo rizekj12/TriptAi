@@ -13,6 +13,7 @@ const C = "00000000-0000-0000-0000-00000000000c"; // also on A's trip
 // For each public table: how to find A's rows, a column to try changing, and a row "owned" by
 // A (or on A's trip) to try inserting. A new table must be added here (see the last test).
 const TABLES = {
+  feedback: { where: `user_id = '${A}'`, set: "message", row: { user_id: A, message: "spoofed" } },
   trips: { where: `user_id = '${A}'`, set: "destination", row: { user_id: A, destination: "x" } },
   profiles: { where: `id = '${A}'`, set: "phone", row: { id: A } },
   saved_travelers: { where: `owner_id = '${A}'`, set: "name", row: { owner_id: A, name: "x" } },
@@ -55,6 +56,7 @@ beforeAll(async () => {
     insert into saved_travelers (owner_id, name) values ('${A}', 'Mum');
     insert into notifications (user_id, type) values ('${A}', 'joined'), ('${B}', 'made_editor');
     insert into travel_documents (user_id, kind) values ('${A}', 'passport');
+    insert into feedback (user_id, message) values ('${A}', 'Love it');
     insert into trip_members (trip_id, user_id, name) values ('${TRIP}', '${B}', 'B'), ('${TRIP}', '${C}', 'C');
     insert into trip_food_spots (trip_id, city) values ('${TRIP}', 'Lisbon');
     insert into trip_photos (trip_id, uploader_name, path, thumb_path, type, size) values ('${TRIP}', 'A', 'p', 't', 'image/jpeg', 1);
@@ -197,6 +199,14 @@ describe("the signed-in user's own data", () => {
       expect(await attempt(db, "update notifications set read_at = now() where read_at is null")).toBe(1);
       expect(await attempt(db, `update notifications set data = '{"x":1}'`)).toBe("denied");
       expect(await attempt(db, insertSql("notifications", { user_id: B, type: "x" }))).toBe("denied");
+    });
+  });
+
+  it("feedback: send as themselves (without reading it back); not as someone else", async () => {
+    await asB(async () => {
+      expect(await attempt(db, `insert into feedback (user_id, kind, message, page) values ('${B}', 'bug', 'The map is blank', '/trip/x')`)).toBe(1);
+      expect(await attempt(db, "insert into feedback (message) values ('user_id comes from the login')")).toBe(1);
+      expect(await attempt(db, "select * from feedback")).toBe("denied");
     });
   });
 
