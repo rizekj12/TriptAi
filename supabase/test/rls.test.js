@@ -14,6 +14,7 @@ const C = "00000000-0000-0000-0000-00000000000c"; // also on A's trip
 // A (or on A's trip) to try inserting. A new table must be added here (see the last test).
 const TABLES = {
   trips: { where: `user_id = '${A}'`, set: "destination", row: { user_id: A, destination: "x" } },
+  beta_allowlist: { where: "true", set: "note", row: { email: "b@example.com" } },
   profiles: { where: `id = '${A}'`, set: "phone", row: { id: A } },
   saved_travelers: { where: `owner_id = '${A}'`, set: "name", row: { owner_id: A, name: "x" } },
   notifications: { where: `user_id = '${A}'`, set: "type", row: { user_id: A, type: "x" } },
@@ -49,7 +50,8 @@ let db;
 beforeAll(async () => {
   db = await localDatabase();
   await db.exec(`
-    insert into auth.users values ('${A}'), ('${B}'), ('${C}');
+    insert into beta_allowlist (email) values ('a@example.com'), ('b@example.com'), ('c@example.com');
+    insert into auth.users values ('${A}', 'a@example.com'), ('${B}', 'b@example.com'), ('${C}', 'c@example.com');
     insert into trips (id, user_id, destination) values ('${TRIP}', '${A}', 'Lisbon'), ('${B_TRIP}', '${B}', 'Rome');
     update profiles set phone = '555' where id = '${A}';
     insert into saved_travelers (owner_id, name) values ('${A}', 'Mum');
