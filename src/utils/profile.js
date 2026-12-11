@@ -130,3 +130,7 @@ export async function deleteTraveler(id) {
   const { error } = await supabase.from("saved_travelers").delete().eq("id", id);
   if (error) throw error;
 }
+
+// Deletes the signed-in user's account and everything in it (issue #137). `confirm` must be
+// "DELETE", as typed by the user.
+export const deleteMyAccount = (confirm) => apiJson("DELETE", "/api/account", { confirm }, { auth: true });

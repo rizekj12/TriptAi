@@ -10,13 +10,15 @@ import JoinPage from "./pages/JoinPage";
 import GuestTripPage from "./pages/GuestTripPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import GeneratingScreen from "./components/GeneratingScreen";
+import PrivacyPage from "./pages/PrivacyPage";
 
 export default function App() {
   return (
     <Routes>
-      {/* Open without signing in: invite links and a guest's view-only trip */}
+      {/* Open without signing in: invite links, a guest's view-only trip, the privacy page */}
       <Route path="/join/:token" element={<JoinPage />} />
       <Route path="/guest/:token" element={<GuestTripPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
 
       {/* Local development only (npm run dev): preview the "making your plan" screen without
           generating a trip. Not included in the live site. */}

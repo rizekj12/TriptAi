@@ -16,6 +16,7 @@ import { registerCrewRoutes, withoutPrivateDetails } from "./crew.js";
 import { registerMemberReservationRoutes } from "./memberReservations.js";
 import { registerTravelDocumentRoutes } from "./travelDocuments.js";
 import { registerTripPhotoRoutes } from "./tripPhotos.js";
+import { registerAccountRoutes } from "./account.js";
 import { registerSavedTravelerRoutes } from "./savedTravelers.js";
 import { registerCollaborationRoutes } from "./collaboration.js";
 import { canEditRole } from "../shared/collab.js";
@@ -124,6 +125,12 @@ registerSavedTravelerRoutes(app, {
 });
 
 // Crew collaboration: editors, votes and suggested stops (issue #38)
+// "Delete my account" (issue #137)
+registerAccountRoutes(app, {
+  supabaseUrl: SUPABASE_URL,
+  serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  requireUser: guards.requireUser,
+});
 registerCollaborationRoutes(app, {
   supabaseUrl: SUPABASE_URL,
   serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
