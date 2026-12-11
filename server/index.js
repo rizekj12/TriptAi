@@ -62,7 +62,10 @@ const guards = createGuards({
 });
 app.use("/api", guards.identify, guards.limits.api);
 app.use(["/api/generate-itinerary", "/api/food-spots", "/api/trip-pdf"], guards.limits.ai);
-app.post("/api/trips/:tripId/days/:dayKey/regenerate", guards.limits.ai);
+app.post("/api/trips/:tripId/days/:dayKey/regenerate", guards.limits.ai, guards.dailyAi("regenerate_day"));
+// A daily allowance for every Claude call besides new itineraries (those have their own cap)
+app.post("/api/food-spots", guards.dailyAi("food_spots", { skip: (req) => Boolean(req.body?.homebaseOnly) }));
+app.post("/api/trips/:tripId/events", guards.dailyAi("events"));
 app.use(["/api/invites", "/api/guest"], guards.limits.public);
 // Joining (or asking to join) a trip gets a tighter per-IP limit, on top of crew.js's per-trip one
 app.post("/api/invites/:token/join", guards.limits.join);

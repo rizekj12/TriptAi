@@ -63,3 +63,54 @@ describe("reserveGeneration", () => {
     expect((await guardsWith(2).reserveGeneration("u1", "t")).error).toMatch(/about 14 hours/);
   });
 });
+
+describe("dailyAi", () => {
+  const hoursAgo = (h) => new Date(Date.now() - h * 3600 * 1000).toISOString();
+  const guardsWith = (dailyAiLimit) => createGuards({ supabaseUrl: "http://fake", anonKey: "anon", serviceKey: "service", dailyAiLimit });
+  // Runs the middleware; resolves with what it answered, or "next" when it let the request through
+  const run = (middleware, req) =>
+    new Promise((resolve) => {
+      const res = { status: (code) => ({ json: (body) => resolve({ code, ...body }) }) };
+      middleware({ params: {}, body: {}, ...req }, res, () => resolve("next"));
+    });
+
+  beforeEach(() => {
+    db.reset({ ai_calls: [] });
+  });
+
+  test("lets calls through up to the limit and logs each, then refuses with when to come back", async () => {
+    const regenerate = guardsWith(2).dailyAi("regenerate_day");
+    const req = { user: { id: "u1" }, params: { tripId: "t1" } };
+    expect(await run(regenerate, req)).toBe("next");
+    expect(await run(regenerate, req)).toBe("next");
+    const refused = await run(regenerate, req);
+    expect(refused.code).toBe(429);
+    expect(refused.error).toMatch(/today's 2 AI requests \(re-plans and similar\).*about 24 hours/);
+    expect(db.rows("ai_calls")).toHaveLength(2);
+    expect(db.rows("ai_calls")[0]).toMatchObject({ user_id: "u1", kind: "regenerate_day", trip_id: "t1" });
+    // Someone else still can
+    expect(await run(regenerate, { user: { id: "u2" } })).toBe("next");
+  });
+
+  test("every kind shares one allowance, and calls older than a day don't count", async () => {
+    db.reset({
+      ai_calls: [
+        { id: 1, user_id: "u1", kind: "events", created_at: hoursAgo(30) },
+        { id: 2, user_id: "u1", kind: "events", created_at: hoursAgo(2) },
+      ],
+    });
+    const guards = guardsWith(2);
+    expect(await run(guards.dailyAi("food_spots"), { user: { id: "u1" } })).toBe("next");
+    expect((await run(guards.dailyAi("events"), { user: { id: "u1" } })).code).toBe(429);
+  });
+
+  test("a request that won't call Claude isn't counted", async () => {
+    const foodSpots = guardsWith(1).dailyAi("food_spots", { skip: (req) => req.body.homebaseOnly });
+    expect(await run(foodSpots, { user: { id: "u1" }, body: { homebaseOnly: true } })).toBe("next");
+    expect(db.rows("ai_calls")).toHaveLength(0);
+  });
+
+  test("needs a signed-in user", async () => {
+    expect((await run(guardsWith(5).dailyAi("events"), {})).code).toBe(401);
+  });
+});

@@ -36,6 +36,7 @@ const TABLES = {
     row: { trip_id: TRIP, suggested_by_name: "B", day_key: "d", place: {} },
   },
   food_spot_cache: { where: "true", set: "city", row: null },
+  ai_calls: { where: `user_id = '${A}'`, set: "kind", row: { user_id: A, kind: "events" } },
 };
 
 // Only the given columns, so the rest get their defaults
@@ -64,6 +65,7 @@ beforeAll(async () => {
     insert into trip_generations (user_id, trip_id) values ('${A}', '${TRIP}');
     insert into trip_votes (trip_id, user_id, target, target_key) values ('${TRIP}', '${A}', 'stop', 'k');
     insert into trip_suggestions (trip_id, suggested_by, suggested_by_name, day_key, place) values ('${TRIP}', '${A}', 'A', 'd1', '{}');
+    insert into ai_calls (user_id, kind, trip_id) values ('${A}', 'events', '${TRIP}');
     insert into food_spot_cache (country, city, spots) values ('Portugal', 'Lisbon', '[]');
     insert into storage.objects (bucket_id, name) values
       ('avatars', '${A}/avatar.jpg'), ('travel-documents', '${A}/doc'), ('trip-photos', '${TRIP}/photo');
