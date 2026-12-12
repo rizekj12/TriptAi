@@ -230,6 +230,8 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
         }}
       />
 
+      {/* From xl up the plan column has a fixed width (47rem, 50rem at 2xl), wide enough to keep
+          all six section tabs on one line; the map takes the rest */}
       <main className="flex w-full flex-1 flex-col">
         <AnimatePresence mode="wait">
           <motion.div
@@ -238,14 +240,14 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
-            className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-5"
+            className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-5 xl:grid-cols-[47rem_minmax(0,1fr)] 2xl:grid-cols-[50rem_minmax(0,1fr)]"
           >
             <section
               aria-label={section === "days" ? "Day itinerary" : "Trip section"}
-              className={`glass-strong px-4 pb-8 sm:px-6 md:px-8 ${showMap ? "md:col-span-2" : "md:col-span-5"}`}
+              className={`glass-strong px-4 pb-8 sm:px-6 md:px-8 xl:px-6 2xl:px-8 ${showMap ? "md:col-span-2 xl:col-span-1" : "md:col-span-5 xl:col-span-2"}`}
               {...(section === "days" ? swipe : {})}
             >
-              <div className="sticky top-[70px] z-30 -mx-4 bg-white/95 px-4 pb-3 pt-4 backdrop-blur sm:top-[84px] sm:-mx-6 sm:px-6 md:top-[98px] md:-mx-8 md:px-8">
+              <div className="sticky top-[70px] z-30 -mx-4 bg-white/95 px-4 pb-3 pt-4 backdrop-blur sm:top-[84px] sm:-mx-6 sm:px-6 md:top-[98px] md:-mx-8 md:px-8 xl:-mx-6 xl:px-6 2xl:-mx-8 2xl:px-8">
                 <TripSectionTabs sections={sections} section={section} onSection={openSection} />
                 {section !== "photos" && section !== "crew" && (
                   <div className="mt-4">
@@ -280,7 +282,7 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
             {showMap && (
               <section
                 aria-label={section === "days" ? "Day map" : "Trip map"}
-                className="md:col-span-3"
+                className="md:col-span-3 xl:col-span-1"
               >
                 <div className="md:sticky md:top-[98px] md:h-[calc(100vh-98px)]">
                   <DayMap

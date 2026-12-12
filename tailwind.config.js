@@ -6,6 +6,8 @@ module.exports = {
       // Rounded-terminal font for the whole site; system fonts while it loads
       fontFamily: {
         sans: ["Nunito", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        // Headings everywhere except the landing page: Fraunces, a soft serif
+        serif: ["Fraunces", "ui-serif", "Georgia", "Cambria", "Times New Roman", "serif"],
         // Handwriting (scrapbook captions on the sign-in screen)
         hand: ["Caveat", "Nunito", "cursive"],
         // Logo wordmark: Hobo Std (Adobe Fonts, family "hobo-std"; or "Hobo Std" if installed locally)

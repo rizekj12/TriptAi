@@ -90,7 +90,7 @@ export function TripSectionTabs({ sections, section, onSection }) {
           key={s.id}
           onClick={() => onSection(s.id)}
           aria-current={section === s.id ? "page" : undefined}
-          className={`min-h-[44px] whitespace-nowrap border-b-[3px] px-3 text-[15px] font-bold transition sm:px-4 ${
+          className={`min-h-[44px] whitespace-nowrap border-b-[3px] px-3 text-[15px] font-bold transition sm:px-4 xl:px-3 2xl:px-4 ${
             section === s.id ? "border-coral-500 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-900"
           }`}
         >
