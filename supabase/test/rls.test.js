@@ -38,6 +38,7 @@ const TABLES = {
     row: { trip_id: TRIP, suggested_by_name: "B", day_key: "d", place: {} },
   },
   food_spot_cache: { where: "true", set: "city", row: null },
+  city_images: { where: "true", set: "city", row: { key: "x|y", city: "x", status: "none" } },
   ai_calls: { where: `user_id = '${A}'`, set: "kind", row: { user_id: A, kind: "events" } },
 };
 
@@ -71,6 +72,7 @@ beforeAll(async () => {
     insert into trip_suggestions (trip_id, suggested_by, suggested_by_name, day_key, place) values ('${TRIP}', '${A}', 'A', 'd1', '{}');
     insert into ai_calls (user_id, kind, trip_id) values ('${A}', 'events', '${TRIP}');
     insert into food_spot_cache (country, city, spots) values ('Portugal', 'Lisbon', '[]');
+    insert into city_images (key, city, country, status, hero_path) values ('lisbon|portugal', 'Lisbon', 'Portugal', 'ok', 'a/hero.jpg');
     insert into storage.objects (bucket_id, name) values
       ('avatars', '${A}/avatar.jpg'), ('travel-documents', '${A}/doc'), ('trip-photos', '${TRIP}/photo');
   `);
@@ -140,6 +142,7 @@ describe.each([
       expect(await attempt(db, "delete from storage.objects")).toBe(0);
       expect(await attempt(db, `insert into storage.objects (bucket_id, name) values ('avatars', '${A}/evil.jpg')`)).toBe("denied");
       expect(await attempt(db, `insert into storage.objects (bucket_id, name) values ('trip-photos', '${TRIP}/evil.jpg')`)).toBe("denied");
+      expect(await attempt(db, `insert into storage.objects (bucket_id, name) values ('city-images', 'a/hero.jpg')`)).toBe("denied");
     });
   });
 });

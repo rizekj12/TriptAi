@@ -1,6 +1,6 @@
 import React from "react";
-import { destinationImage } from "../../data/destinationImages";
-import { getCountryFlagOnly } from "../../utils/countryFlags";
+import { MapPin } from "lucide-react";
+import { useTripPhoto } from "../../hooks/useTripPhoto";
 
 const TILE_COLORS = [
   "from-brand-500 to-orchid-600",
@@ -13,26 +13,28 @@ const TILE_COLORS = [
 const tileFor = (name = "") =>
   TILE_COLORS[[...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % TILE_COLORS.length];
 
-// Destination photo, or a colored tile with the flag when we don't have one.
-// `cities` lets a US trip use its state's photo. `muted` greys it out (past trips); size and shape come from className.
-export default function TripThumb({ country, cities, className = "", muted = false, flagSize = "text-3xl" }) {
-  const image = destinationImage(country, cities);
-  if (image) {
+// The trip's photo, or a colored tile while it loads or when there's none.
+// `muted` greys it out (past trips); size and shape come from className.
+export default function TripThumb({ country, cities, size = "thumb", alt, className = "", muted = false }) {
+  const { src, credit, loading } = useTripPhoto(country, cities, size);
+  const label = alt ?? ((cities || []).find(Boolean) || country || "");
+  if (src) {
     return (
       <img
-        src={image}
-        alt={country}
+        src={src}
+        alt={label}
+        title={credit?.photographer ? `Photo: ${credit.photographer} on Pexels` : undefined}
         loading="lazy"
-        className={`object-cover ${muted ? "grayscale-[45%]" : ""} ${className}`}
+        className={`bg-slate-200 object-cover ${muted ? "grayscale-[45%]" : ""} ${className}`}
       />
     );
   }
   return (
     <div
-      className={`flex items-center justify-center bg-gradient-to-br ${tileFor(country)} ${muted ? "grayscale-[45%]" : ""} ${className}`}
+      className={`flex items-center justify-center bg-gradient-to-br ${tileFor(country)} ${loading ? "animate-pulse" : ""} ${muted ? "grayscale-[45%]" : ""} ${className}`}
       aria-hidden="true"
     >
-      <span className={`${flagSize} drop-shadow`}>{getCountryFlagOnly(country)}</span>
+      {!loading && <MapPin className="h-1/3 max-h-8 w-1/3 max-w-8 text-white/70" strokeWidth={2.2} />}
     </div>
   );
 }

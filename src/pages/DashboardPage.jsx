@@ -11,7 +11,6 @@ import TripThumb from "../components/dashboard/TripThumb";
 import NextTripCard from "../components/dashboard/NextTripCard";
 import FirstTripHero from "../components/dashboard/FirstTripHero";
 import { TravelStats, TripIdeas, HeadingIcon } from "../components/dashboard/Sidebar";
-import { getCountryFlagOnly } from "../utils/countryFlags";
 import { formatRange } from "../utils/calendar";
 import { describeTrips, tripBadge, travelStats, firstName, BADGE_TONES } from "../utils/dashboard";
 
@@ -173,11 +172,10 @@ export default function DashboardPage() {
                           country={trip.destination}
                           cities={tripCities(trip)}
                           className={`h-16 w-24 flex-none rounded-xl ${status === "draft" ? "opacity-70" : ""}`}
-                          flagSize="text-2xl"
                         />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2 truncate font-extrabold">
-                            <span className="truncate">{getCountryFlagOnly(trip.destination)} {tripName(trip, homeCountry) || "Untitled trip"}</span>
+                            <span className="truncate">{tripName(trip, homeCountry) || "Untitled trip"}</span>
                             {isShared(trip) && (
                               <span className="flex-none rounded-full bg-azure-100 px-2 py-0.5 text-[11px] font-bold text-azure-800">Shared</span>
                             )}
@@ -225,10 +223,10 @@ export default function DashboardPage() {
                         {...openProps(entry)}
                         className="flex cursor-pointer items-center gap-3 border-t-2 border-brand-100 py-3 transition hover:bg-slate-50"
                       >
-                        <TripThumb country={trip.destination} cities={tripCities(trip)} muted className="h-14 w-14 flex-none rounded-xl" flagSize="text-3xl" />
+                        <TripThumb country={trip.destination} cities={tripCities(trip)} muted className="h-14 w-14 flex-none rounded-xl" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-bold">
-                            {getCountryFlagOnly(trip.destination)} {tripName(trip, homeCountry)}
+                            {tripName(trip, homeCountry)}
                           </span>
                           <span className="block text-xs text-slate-600">
                             {new Date(`${range.start}T00:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" })}

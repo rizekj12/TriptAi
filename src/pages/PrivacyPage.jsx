@@ -53,6 +53,7 @@ const SECTIONS = [
       ],
       ["Geoapify", "finds places, hotels and addresses on the map."],
       ["Ticketmaster", "finds local events for your trip's cities and dates."],
+      ["Pexels", "provides the city photos on trip cards. It only gets the city's name, never who's going."],
       ["Railway", "runs the TriptAi website and server."],
       ["Sentry", "receives a report when something breaks: the error, the page and your account id. Nothing you typed."],
     ],

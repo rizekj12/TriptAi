@@ -2,10 +2,11 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { FileDown, Loader2 } from "lucide-react";
 import CrewBubbles from "../crew/CrewBubbles";
-import { getCountryFlagOnly } from "../../utils/countryFlags";
+import TripThumb from "./TripThumb";
+import { useTripPhoto } from "../../hooks/useTripPhoto";
 import { formatRange } from "../../utils/calendar";
 import { countdown, waitProgress, beforeYouGo } from "../../utils/dashboard";
-import { tripName, useHomeCountry } from "../../utils/tripName";
+import { tripName, tripCities, useHomeCountry } from "../../utils/tripName";
 import { wavyCirclePath } from "../../utils/wavyCircle";
 
 // The countdown ring: a wavy circle (radius 62 around 72,72), filling clockwise from the top
@@ -44,6 +45,8 @@ export default function NextTripCard({ entry, onDownloadPdf, downloading, isOwne
   const count = countdown(range, now);
   const progress = count.mode === "during" ? 1 : waitProgress(trip, range);
   const cities = trip.cities || [];
+  const photoCities = tripCities(trip);
+  const { credit } = useTripPhoto(trip.destination, photoCities, "hero");
   const items = beforeYouGo(entry, { isOwner });
 
   // The section breaks out of the page's max-width to span the whole screen; the photo runs to the
@@ -51,7 +54,7 @@ export default function NextTripCard({ entry, onDownloadPdf, downloading, isOwne
   return (
     <section className="col-span-full ml-[calc(50%-50vw)] grid w-screen border-b-2 border-brand-100 md:grid-cols-[4fr_1fr]">
       <div className="relative min-h-[440px] overflow-hidden bg-slate-200 [container-type:inline-size] md:min-h-[500px]">
-        <img src="/destinations/spain.jpg" alt="Barcelona, Spain" className="absolute inset-0 h-full w-full object-cover" />
+        <TripThumb country={trip.destination} cities={photoCities} size="hero" className="absolute inset-0 h-full w-full" />
         {/* Darken the middle (where the countdown sits) and the bottom (where the trip name sits) */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(2,6,23,.62)_0%,rgba(2,6,23,.35)_45%,rgba(2,6,23,.1)_75%)]" />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent" />
@@ -60,6 +63,18 @@ export default function NextTripCard({ entry, onDownloadPdf, downloading, isOwne
         <span className="absolute left-5 top-5 z-10 rounded-full bg-white px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider text-brand-700 sm:left-7 sm:top-6">
           {count.mode === "during" ? "On your trip" : "Next trip"}
         </span>
+
+        {/* Credit for a looked-up city photo, as Pexels asks */}
+        {credit?.photographer && (
+          <a
+            href={credit.sourceUrl || "https://www.pexels.com"}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="absolute right-3 top-3 z-10 rounded-full bg-slate-950/35 px-2 py-0.5 text-[10.5px] font-semibold text-white/85 backdrop-blur-sm hover:text-white sm:right-4 sm:top-4"
+          >
+            Photo: {credit.photographer} / Pexels
+          </a>
+        )}
 
         <div className="absolute inset-0 flex flex-col items-center justify-center px-5 pb-20 pt-12 text-center text-white [text-shadow:0_2px_12px_rgba(0,0,0,.45)] sm:pb-16">
           {/* Progress ring with the countdown, flanked by hours on the left and minutes and seconds on the right.
@@ -116,7 +131,7 @@ export default function NextTripCard({ entry, onDownloadPdf, downloading, isOwne
         {/* Trip name, cities and dates on one line in the bottom-left corner */}
         <div className="absolute inset-x-5 bottom-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-left text-white [text-shadow:0_2px_12px_rgba(0,0,0,.5)] sm:inset-x-7 sm:bottom-6">
           <h1 className="text-2xl font-extrabold leading-tight tracking-tight sm:text-4xl">
-            {getCountryFlagOnly(trip.destination)} {tripName(trip, homeCountry)}
+            {tripName(trip, homeCountry)}
           </h1>
           {cities.length > 0 && (
             <>
