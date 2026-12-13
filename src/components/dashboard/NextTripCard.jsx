@@ -4,6 +4,7 @@ import { FileDown, Loader2 } from "lucide-react";
 import CrewBubbles from "../crew/CrewBubbles";
 import TripThumb from "./TripThumb";
 import { useTripPhoto } from "../../hooks/useTripPhoto";
+import { UNSPLASH_URL } from "../../utils/cityImages";
 import { formatRange } from "../../utils/calendar";
 import { countdown, waitProgress, beforeYouGo } from "../../utils/dashboard";
 import { tripName, tripCities, useHomeCountry } from "../../utils/tripName";
@@ -64,16 +65,18 @@ export default function NextTripCard({ entry, onDownloadPdf, downloading, isOwne
           {count.mode === "during" ? "On your trip" : "Next trip"}
         </span>
 
-        {/* Credit for a looked-up city photo, as Pexels asks */}
+        {/* Credit for a looked-up city photo, as Unsplash asks */}
         {credit?.photographer && (
-          <a
-            href={credit.sourceUrl || "https://www.pexels.com"}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="absolute right-3 top-3 z-10 rounded-full bg-slate-950/35 px-2 py-0.5 text-[10.5px] font-semibold text-white/85 backdrop-blur-sm hover:text-white sm:right-4 sm:top-4"
-          >
-            Photo: {credit.photographer} / Pexels
-          </a>
+          <span className="absolute right-3 top-3 z-10 rounded-full bg-slate-950/35 px-2 py-0.5 text-[10.5px] font-semibold text-white/85 backdrop-blur-sm sm:right-4 sm:top-4">
+            Photo by{" "}
+            <a href={credit.photographerUrl || credit.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:text-white hover:underline">
+              {credit.photographer}
+            </a>{" "}
+            on{" "}
+            <a href={UNSPLASH_URL} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:text-white hover:underline">
+              Unsplash
+            </a>
+          </span>
         )}
 
         <div className="absolute inset-0 flex flex-col items-center justify-center px-5 pb-20 pt-12 text-center text-white [text-shadow:0_2px_12px_rgba(0,0,0,.45)] sm:pb-16">

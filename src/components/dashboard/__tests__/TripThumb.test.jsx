@@ -2,14 +2,14 @@
 // City photos on trip cards (issue #121)
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 
 vi.mock("../../../utils/api", () => ({ apiJson: vi.fn() }));
 const { apiJson } = await import("../../../utils/api");
 const { resetCityImages } = await import("../../../utils/cityImages");
 const { default: TripThumb } = await import("../TripThumb");
 
-const KYOTO = { hero: "https://cdn/kyoto/hero.jpg", thumb: "https://cdn/kyoto/thumb.jpg", photographer: "Ana Lens", sourceUrl: "https://pexels/1" };
+const KYOTO = { hero: "https://cdn/kyoto/hero.jpg", thumb: "https://cdn/kyoto/thumb.jpg", photographer: "Ana Lens", sourceUrl: "https://unsplash/1" };
 
 beforeEach(() => {
   resetCityImages();
@@ -22,7 +22,7 @@ describe("TripThumb", () => {
     render(<TripThumb country="Japan" cities={["Kyoto", "Tokyo"]} />);
     const img = await screen.findByRole("img", { name: "Kyoto" });
     expect(img).toHaveAttribute("src", KYOTO.thumb);
-    expect(img).toHaveAttribute("title", "Photo: Ana Lens on Pexels");
+    expect(img).toHaveAttribute("title", "Photo by Ana Lens on Unsplash");
     expect(apiJson).toHaveBeenCalledWith("POST", "/api/city-images", { places: [{ city: "Kyoto", country: "Japan" }] }, { auth: true });
   });
 
@@ -45,6 +45,16 @@ describe("TripThumb", () => {
     apiJson.mockResolvedValue({ images: { "lisbon|portugal": null } });
     render(<TripThumb country="Portugal" cities={["Lisbon"]} />);
     expect(await screen.findByRole("img", { name: "Lisbon" })).toHaveAttribute("src", "/destinations/portugal.jpg");
+  });
+
+  it("falls back to the country photo if the city photo stops loading", async () => {
+    apiJson.mockResolvedValue({ images: { "osaka|japan": { ...KYOTO, thumb: "https://cdn/gone.jpg" } } });
+    render(<TripThumb country="Japan" cities={["Osaka"]} />);
+    const img = await screen.findByRole("img", { name: "Osaka" });
+    expect(img).toHaveAttribute("src", "https://cdn/gone.jpg");
+    fireEvent.error(img);
+    expect(screen.getByRole("img", { name: "Osaka" })).toHaveAttribute("src", "/destinations/japan.jpg");
+    expect(screen.getByRole("img", { name: "Osaka" })).not.toHaveAttribute("title");
   });
 
   it("falls back when the server can't be reached", async () => {

@@ -138,7 +138,8 @@ registerAccountRoutes(app, {
 registerCityImageRoutes(app, {
   supabaseUrl: SUPABASE_URL,
   serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
-  pexelsKey: process.env.PEXELS_API_KEY,
+  unsplashKey: process.env.UNSPLASH_ACCESS_KEY,
+  hourlyLimit: Number(process.env.UNSPLASH_HOURLY_LIMIT) || undefined,
   requireUser: guards.requireUser,
 });
 registerCollaborationRoutes(app, {

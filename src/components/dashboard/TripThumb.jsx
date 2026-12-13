@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { MapPin } from "lucide-react";
 import { useTripPhoto } from "../../hooks/useTripPhoto";
 
@@ -16,14 +16,18 @@ const tileFor = (name = "") =>
 // The trip's photo, or a colored tile while it loads or when there's none.
 // `muted` greys it out (past trips); size and shape come from className.
 export default function TripThumb({ country, cities, size = "thumb", alt, className = "", muted = false }) {
-  const { src, credit, loading } = useTripPhoto(country, cities, size);
+  const { src: photo, fallback, credit, loading } = useTripPhoto(country, cities, size);
+  // A looked-up photo is a link to Unsplash; if it ever stops loading, use the bundled one
+  const [broken, setBroken] = useState(null);
+  const src = photo && photo === broken ? fallback : photo;
   const label = alt ?? ((cities || []).find(Boolean) || country || "");
   if (src) {
     return (
       <img
         src={src}
         alt={label}
-        title={credit?.photographer ? `Photo: ${credit.photographer} on Pexels` : undefined}
+        title={credit?.photographer && src === photo ? `Photo by ${credit.photographer} on Unsplash` : undefined}
+        onError={() => src === photo && setBroken(photo)}
         loading="lazy"
         className={`bg-slate-200 object-cover ${muted ? "grayscale-[45%]" : ""} ${className}`}
       />

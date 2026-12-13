@@ -72,7 +72,7 @@ beforeAll(async () => {
     insert into trip_suggestions (trip_id, suggested_by, suggested_by_name, day_key, place) values ('${TRIP}', '${A}', 'A', 'd1', '{}');
     insert into ai_calls (user_id, kind, trip_id) values ('${A}', 'events', '${TRIP}');
     insert into food_spot_cache (country, city, spots) values ('Portugal', 'Lisbon', '[]');
-    insert into city_images (key, city, country, status, hero_path) values ('lisbon|portugal', 'Lisbon', 'Portugal', 'ok', 'a/hero.jpg');
+    insert into city_images (key, city, country, status, hero_url) values ('lisbon|portugal', 'Lisbon', 'Portugal', 'ok', 'https://images.unsplash.com/x');
     insert into storage.objects (bucket_id, name) values
       ('avatars', '${A}/avatar.jpg'), ('travel-documents', '${A}/doc'), ('trip-photos', '${TRIP}/photo');
   `);
@@ -142,7 +142,6 @@ describe.each([
       expect(await attempt(db, "delete from storage.objects")).toBe(0);
       expect(await attempt(db, `insert into storage.objects (bucket_id, name) values ('avatars', '${A}/evil.jpg')`)).toBe("denied");
       expect(await attempt(db, `insert into storage.objects (bucket_id, name) values ('trip-photos', '${TRIP}/evil.jpg')`)).toBe("denied");
-      expect(await attempt(db, `insert into storage.objects (bucket_id, name) values ('city-images', 'a/hero.jpg')`)).toBe("denied");
     });
   });
 });

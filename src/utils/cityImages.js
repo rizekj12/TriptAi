@@ -2,12 +2,15 @@
 //
 // Kept in memory for the session: each city is asked for once, however many cards show it.
 // Cards rendered together are sent in one request. A city the server hasn't looked up yet
-// ({ pending: true }, it limits Pexels lookups) is asked for again a few seconds later.
+// ({ pending: true }, it limits Unsplash lookups) is asked for again a few seconds later.
 import { useEffect, useSyncExternalStore } from "react";
 import { apiJson } from "./api";
 import { cityKey } from "../../shared/cityKey.js";
 
 export { cityKey };
+
+// Where the credit on a photo links to, with the tags Unsplash asks for
+export const UNSPLASH_URL = "https://unsplash.com/?utm_source=triptai&utm_medium=referral";
 
 const MAX_PER_REQUEST = 30;
 const RETRIES = 4;

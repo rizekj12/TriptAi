@@ -3,94 +3,89 @@
 // POST /api/city-images { places: [{ city, country }] } answers with a photo for each place:
 //   { images: { "kyoto|japan": { hero, thumb, photographer, photographerUrl, sourceUrl } | null | { pending: true } } }
 //
-// A city is looked up on Pexels (free; https://www.pexels.com/api/) only the first time any
-// trip goes there. The photo is copied into the public "city-images" bucket and remembered in
-// the city_images table, so every later trip to that city reuses it without another lookup,
-// and a photo removed from Pexels never breaks our cards. A city Pexels has nothing for is
-// remembered as "none" for RETRY_NONE_DAYS. Without PEXELS_API_KEY nothing is looked up and
-// the cards use the photos bundled in public/destinations, then a plain tile.
+// A city is looked up on Unsplash (free; https://unsplash.com/developers) only the first time
+// any trip goes there, and remembered in the city_images table, so every later trip to that
+// city reuses it without another lookup. A city Unsplash has nothing for is remembered as
+// "none" for RETRY_NONE_DAYS. Without UNSPLASH_ACCESS_KEY nothing is looked up and the cards use
+// the photos bundled in public/destinations, then a plain tile.
 //
-// Pexels allows 200 searches an hour, so each request looks up at most MAX_LOOKUPS_PER_REQUEST
-// new cities and the server at most MAX_LOOKUPS_PER_HOUR; the rest come back { pending: true }
-// for the browser to ask again a little later.
-import crypto from "node:crypto";
+// Unsplash's API terms (https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines):
+//   * show their image links (images.unsplash.com), not copies, so we store links, not files;
+//   * tell Unsplash when a photo is used (its download_location), once, when we pick it;
+//   * credit the photographer and Unsplash with links (the browser does that, see UTM below).
+//
+// A new Unsplash app ("demo") gets 50 searches an hour, a production-approved one 5,000. Each
+// request looks up at most MAX_LOOKUPS_PER_REQUEST new cities and the server at most
+// UNSPLASH_HOURLY_LIMIT (default 45); the rest come back { pending: true } for the browser to
+// ask again a little later.
 import { createClient } from "@supabase/supabase-js";
 import { logger } from "./logger.js";
 import { cityKey } from "../shared/cityKey.js";
 
 export { cityKey };
 
-export const CITY_IMAGE_BUCKET = "city-images";
 export const MAX_PLACES = 30;
 export const MAX_LOOKUPS_PER_REQUEST = 4;
-export const MAX_LOOKUPS_PER_HOUR = 150;
+export const DEFAULT_HOURLY_LIMIT = 45;
 export const RETRY_NONE_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const PEXELS_SEARCH = "https://api.pexels.com/v1/search";
+const UNSPLASH_API = "https://api.unsplash.com";
+// Unsplash asks for these on every link back to them
+export const UTM = "utm_source=triptai&utm_medium=referral";
 
 const clean = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 100);
+const withParams = (url, params) => `${url}${url.includes("?") ? "&" : "?"}${params}`;
 
-// The best of Pexels' results: one whose description names the city, else the first
+// The best of Unsplash's results: one whose description names the city, else the first
 export function pickPhoto(photos, city) {
   const name = clean(city).split(",")[0].toLowerCase();
-  const list = (photos || []).filter((p) => p?.src?.landscape && p?.src?.medium);
-  return list.find((p) => name && String(p.alt || "").toLowerCase().includes(name)) || list[0] || null;
+  const list = (photos || []).filter((p) => p?.urls?.raw);
+  const text = (p) => `${p.alt_description || ""} ${p.description || ""}`.toLowerCase();
+  return list.find((p) => name && text(p).includes(name)) || list[0] || null;
 }
 
-export function registerCityImageRoutes(app, { supabaseUrl, serviceKey, pexelsKey, requireUser, fetchImpl = fetch, now = () => Date.now() }) {
+export function registerCityImageRoutes(app, { supabaseUrl, serviceKey, unsplashKey, hourlyLimit = DEFAULT_HOURLY_LIMIT, requireUser, fetchImpl = fetch, now = () => Date.now() }) {
   const admin =
     supabaseUrl && serviceKey
       ? createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
       : null;
-  const publicUrl = (path) => (path ? `${supabaseUrl}/storage/v1/object/public/${CITY_IMAGE_BUCKET}/${path}` : null);
+  const unsplash = (url) => fetchImpl(url, { headers: { Authorization: `Client-ID ${unsplashKey}`, "Accept-Version": "v1" } });
   const inFlight = new Map(); // key -> Promise, so two cards for the same city share one lookup
-  let lookups = []; // timestamps of recent Pexels searches
+  let lookups = []; // timestamps of recent Unsplash searches
 
   const toImage = (row) =>
     row?.status === "ok"
       ? {
-          hero: publicUrl(row.hero_path),
-          thumb: publicUrl(row.thumb_path),
+          hero: row.hero_url,
+          thumb: row.thumb_url,
           photographer: row.photographer,
           photographerUrl: row.photographer_url,
           sourceUrl: row.source_url,
         }
       : null;
 
-  async function download(url) {
-    const res = await fetchImpl(url);
-    if (!res.ok) throw new Error(`Photo download failed (${res.status})`);
-    return Buffer.from(await res.arrayBuffer());
-  }
-
   async function lookUp({ key, city, country }) {
     const query = `${clean(city).replace(/,/g, " ")} ${clean(country)}`.trim();
-    const url = `${PEXELS_SEARCH}?${new URLSearchParams({ query, orientation: "landscape", per_page: "8" })}`;
-    const res = await fetchImpl(url, { headers: { Authorization: pexelsKey } });
-    if (!res.ok) throw new Error(`Pexels search failed (${res.status})`);
-    const photo = pickPhoto((await res.json()).photos, city);
+    const res = await unsplash(`${UNSPLASH_API}/search/photos?${new URLSearchParams({ query, orientation: "landscape", per_page: "10", content_filter: "high" })}`);
+    if (!res.ok) throw new Error(`Unsplash search failed (${res.status})`);
+    const photo = pickPhoto((await res.json()).results, city);
 
     const row = { key, city: clean(city), country: clean(country), fetched_at: new Date(now()).toISOString() };
     if (!photo) {
-      Object.assign(row, { status: "none", hero_path: null, thumb_path: null, photographer: null, photographer_url: null, source_url: null });
+      Object.assign(row, { status: "none", hero_url: null, thumb_url: null, photographer: null, photographer_url: null, source_url: null });
     } else {
-      // A hashed folder name: city names can hold any character
-      const folder = crypto.createHash("sha256").update(key).digest("hex").slice(0, 20);
-      const [hero, thumb] = await Promise.all([download(photo.src.landscape), download(photo.src.medium)]);
-      for (const [name, body] of [["hero.jpg", hero], ["thumb.jpg", thumb]]) {
-        const { error } = await admin.storage
-          .from(CITY_IMAGE_BUCKET)
-          .upload(`${folder}/${name}`, body, { upsert: true, contentType: "image/jpeg", cacheControl: "31536000" });
-        if (error) throw new Error(`Couldn't store the photo: ${error.message}`);
-      }
       Object.assign(row, {
         status: "ok",
-        hero_path: `${folder}/hero.jpg`,
-        thumb_path: `${folder}/thumb.jpg`,
-        photographer: clean(photo.photographer) || null,
-        photographer_url: photo.photographer_url || null,
-        source_url: photo.url || null,
+        hero_url: withParams(photo.urls.raw, "w=1200&h=630&fit=crop&auto=format&q=75"),
+        thumb_url: withParams(photo.urls.raw, "w=400&h=300&fit=crop&auto=format&q=70"),
+        photographer: clean(photo.user?.name) || null,
+        photographer_url: photo.user?.links?.html ? withParams(photo.user.links.html, UTM) : null,
+        source_url: photo.links?.html ? withParams(photo.links.html, UTM) : null,
       });
+      // Counts the photo as used, as Unsplash asks; it doesn't matter if this fails
+      if (photo.links?.download_location) {
+        unsplash(photo.links.download_location).catch(() => {});
+      }
     }
     const { error } = await admin.from("city_images").upsert(row, { onConflict: "key" });
     if (error) throw new Error(`Couldn't save the city photo: ${error.message}`);
@@ -116,7 +111,7 @@ export function registerCityImageRoutes(app, { supabaseUrl, serviceKey, pexelsKe
   function takeLookup() {
     const hourAgo = now() - 60 * 60 * 1000;
     lookups = lookups.filter((t) => t > hourAgo);
-    if (lookups.length >= MAX_LOOKUPS_PER_HOUR) return false;
+    if (lookups.length >= hourlyLimit) return false;
     lookups.push(now());
     return true;
   }
@@ -144,7 +139,7 @@ export function registerCityImageRoutes(app, { supabaseUrl, serviceKey, pexelsKe
       const row = saved.get(place.key);
       const stale = row?.status === "none" && now() - Date.parse(row.fetched_at) > RETRY_NONE_DAYS * DAY_MS;
       if (row && !stale) images[place.key] = toImage(row);
-      else if (!pexelsKey) images[place.key] = null;
+      else if (!unsplashKey) images[place.key] = null;
       else toLookUp.push(place);
     }
 
