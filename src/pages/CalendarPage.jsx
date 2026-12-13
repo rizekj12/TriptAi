@@ -5,10 +5,9 @@ import AppHeader from "../components/AppHeader";
 import BottomTabBar from "../components/BottomTabBar";
 import TripThumb from "../components/dashboard/TripThumb";
 import { useAuth } from "../context/AuthContext";
-import { tripName, useHomeCountry } from "../utils/tripName";
+import { tripName, tripCities, useHomeCountry } from "../utils/tripName";
 import { useTrips } from "../hooks/useTrips";
 import { tripStatus } from "../utils/trips";
-import { getCountryFlagOnly } from "../utils/countryFlags";
 import { tripBadge, BADGE_TONES } from "../utils/dashboard";
 import { colorForKey } from "../utils/tripColors";
 import {
@@ -67,6 +66,8 @@ export default function CalendarPage() {
             id: t.id,
             name: tripName(t, homeCountry) || "Untitled trip",
             cities: t.cities || [],
+            country: t.destination,
+            photoCities: tripCities(t),
             status: tripStatus(t),
             isPast: range.end < today,
             isShared: !!t.user_id && t.user_id !== user?.id,
@@ -257,7 +258,7 @@ export default function CalendarPage() {
                           }}
                         >
                           <span className="truncate">
-                            {getCountryFlagOnly(trip.name)} {trip.name}
+                            {trip.name}
                             {trip.status === "draft" && " · Draft"}
                           </span>
                         </button>
@@ -308,12 +309,12 @@ export default function CalendarPage() {
                         className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-slate-50"
                       >
                         <span className="relative flex-none">
-                          <TripThumb country={t.name} className={`h-12 w-16 rounded-lg ${t.isPast ? "opacity-70" : ""}`} flagSize="text-xl" />
+                          <TripThumb country={t.country} cities={t.photoCities} alt={t.name} className={`h-12 w-16 rounded-lg ${t.isPast ? "opacity-70" : ""}`} />
                           <span className={`absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full ring-2 ring-white ${colorFor(t.id)}`} aria-hidden="true" />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-1.5">
-                            <span className="truncate font-extrabold">{getCountryFlagOnly(t.name)} {t.name}</span>
+                            <span className="truncate font-extrabold">{t.name}</span>
                             {t.isShared && <span className="flex-none rounded-full bg-azure-100 px-2 py-0.5 text-[11px] font-bold text-azure-800">Shared</span>}
                           </span>
                           <span className="block truncate text-[13px] text-slate-600">
@@ -360,7 +361,7 @@ export default function CalendarPage() {
                       >
                         <span className={`h-9 w-1.5 flex-none rounded-full ${colorFor(t.id)}`} aria-hidden="true" />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-bold">{getCountryFlagOnly(t.name)} {t.name}</span>
+                          <span className="block truncate font-bold">{t.name}</span>
                           <span className="block text-[13px] text-slate-600">{formatRange(t)}</span>
                         </span>
                         <span className={`flex-none whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ${BADGE_TONES[badge.tone]}`}>

@@ -251,6 +251,10 @@ ANTHROPIC_API_KEY=...
 GEOAPIFY_API_KEY=...
 # Local events (free "Consumer Key" from developer.ticketmaster.com). Without it, trips have no events.
 TICKETMASTER_API_KEY=...
+# Optional: city photos on trip cards (free "Access Key" from unsplash.com/oauth/applications).
+# Without it, cards use the bundled country photos. A new Unsplash app may search 50 times an
+# hour; once Unsplash approves it for production, set UNSPLASH_HOURLY_LIMIT=4500.
+UNSPLASH_ACCESS_KEY=...
 # Server only (Supabase → Project Settings → API → service_role). Never prefix with VITE_.
 SUPABASE_SERVICE_ROLE_KEY=...
 # Server only: encrypts travel document numbers. "1:" + 32 random bytes in base64, from
@@ -306,7 +310,7 @@ npm test          # unit and component tests (Vitest); npm run test:watch re-run
 In production one Node server serves both the API and the built app; it listens on Railway's `PORT`.
 
 1. **New Project → Deploy from GitHub repo**; Railway builds the [`Dockerfile`](Dockerfile).
-2. **Variables**: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `ANTHROPIC_API_KEY`, `GEOAPIFY_API_KEY`, `TICKETMASTER_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DOCUMENT_ENCRYPTION_KEYS` (the same value as in your local `.env`), and optionally `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `VITE_SENTRY_DSN`, `VITE_SENTRY_ENVIRONMENT` for error reports (the `VITE_` ones are also used at build time). Don't set `PORT`.
+2. **Variables**: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `ANTHROPIC_API_KEY`, `GEOAPIFY_API_KEY`, `TICKETMASTER_API_KEY`, `UNSPLASH_ACCESS_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DOCUMENT_ENCRYPTION_KEYS` (the same value as in your local `.env`), and optionally `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `VITE_SENTRY_DSN`, `VITE_SENTRY_ENVIRONMENT` for error reports (the `VITE_` ones are also used at build time). Don't set `PORT`.
 3. **Settings**: Networking → Generate Domain; Deploy → Healthcheck Path `/health`.
 4. Add the Railway URL to Supabase (**Site URL** and **Redirect URLs**, e.g. `https://<app>.up.railway.app/**`) and to Google Cloud (**Authorized JavaScript origins**).
 
