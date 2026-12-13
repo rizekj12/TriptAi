@@ -1,7 +1,8 @@
 import { usState } from "../../shared/tripName.js";
 
 // Photos for the dashboard, served from public/destinations (Unsplash License: free to use,
-// no attribution required). Destinations without one get a flag tile instead.
+// no attribution required). Trip cards try a photo of the trip's city first (issue #121,
+// src/utils/cityImages.js); these are the fallback, and a plain tile after that.
 const IMAGES = {
   "Japan": "/destinations/japan.jpg",
   "France": "/destinations/france.jpg",
@@ -24,6 +25,15 @@ const CITY_IMAGES = {
 };
 const cityName = (city) => String(city).split(",")[0].trim().toLowerCase();
 const CITY_LOOKUP = Object.fromEntries(Object.entries(CITY_IMAGES).map(([name, src]) => [name.toLowerCase(), src]));
+
+// A hand-picked photo of one of these cities, or null. These win over looked-up city photos.
+export function curatedCityImage(cities = []) {
+  for (const city of cities || []) {
+    const src = CITY_LOOKUP[cityName(city)];
+    if (src) return src;
+  }
+  return null;
+}
 
 // A trip's photo, most specific first: one of its cities, then its US state, then its country
 // (or the name passed, e.g. "Colorado" from the calendar)
