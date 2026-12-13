@@ -73,7 +73,7 @@ describe("TripView", () => {
     expect(screen.getByText("Hotel Sakura")).toBeInTheDocument();
   });
 
-  test("shows the itinerary before the map and has no bottom day navigation", () => {
+  test("on phones: tabs, then days, then the map, then the day's plan; no bottom day navigation", () => {
     renderAt();
     const itineraryRegion = screen.getByRole("region", { name: "Day itinerary" });
     const mapRegion = screen.getByRole("region", { name: "Day map" });
@@ -87,10 +87,28 @@ describe("TripView", () => {
       "Travel crew",
     ]);
     const dayStrip = screen.getByRole("navigation", { name: "Days" });
-    expect(tabs.compareDocumentPosition(dayStrip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(tabs, dayStrip)).toBe(true);
     expect(itineraryRegion.contains(dayStrip)).toBe(true);
-    expect(itineraryRegion.compareDocumentPosition(mapRegion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(follows(dayStrip, mapRegion)).toBe(true);
+    expect(follows(mapRegion, dayHeading())).toBe(true);
+    expect(screen.getAllByTestId("map")).toHaveLength(1);
     expect(screen.queryByRole("navigation", { name: "Previous and next day" })).toBeNull();
+  });
+
+  test("on wider screens the map sits beside the plan", () => {
+    const original = window.matchMedia;
+    window.matchMedia = (query) => ({ matches: query === "(min-width: 768px)", addEventListener() {}, removeEventListener() {} });
+    try {
+      renderAt();
+      const itineraryRegion = screen.getByRole("region", { name: "Day itinerary" });
+      const mapRegion = screen.getByRole("region", { name: "Day map" });
+      expect(itineraryRegion.contains(mapRegion)).toBe(false);
+      expect(itineraryRegion.compareDocumentPosition(mapRegion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.getAllByTestId("map")).toHaveLength(1);
+    } finally {
+      window.matchMedia = original;
+    }
   });
 
   test("the arrows move between days and stop at the ends", async () => {
@@ -203,5 +221,13 @@ describe("TripView", () => {
     fireEvent.touchStart(plan, { touches: [{ clientX: 300, clientY: 100 }] });
     fireEvent.touchEnd(plan, { changedTouches: [{ clientX: 150, clientY: 110 }] });
     await waitFor(() => expect(dayHeading()).toHaveTextContent("Shibuya and Harajuku"));
+  });
+
+  test("panning the map on a phone doesn't change day", () => {
+    renderAt();
+    const map = screen.getByTestId("map");
+    fireEvent.touchStart(map, { touches: [{ clientX: 300, clientY: 100 }] });
+    fireEvent.touchEnd(map, { changedTouches: [{ clientX: 150, clientY: 110 }] });
+    expect(dayHeading()).toHaveTextContent("Arrival in Asakusa");
   });
 });
