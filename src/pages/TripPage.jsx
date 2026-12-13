@@ -22,6 +22,7 @@ import { describeDays } from "../utils/itineraryDays";
 import { todayIso } from "../utils/calendar";
 import { placeName, useHomeCountry } from "../utils/tripName";
 import FeedbackDialog from "../components/FeedbackDialog";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 
 const toMarker = (it, idx) =>
   it && it.coords
@@ -214,6 +215,9 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
     );
   };
   const showMap = section !== "photos" && section !== "crew";
+  // Phones: the map sits above the plan, under the tabs and days. Wider screens: beside it.
+  const isWide = useMediaQuery("(min-width: 768px)");
+  const map = (heightClass) => <DayMap items={mapItems} edgeToEdge heightClass={heightClass} />;
 
   return (
     <div className="flex min-h-screen flex-col bg-page text-ink-800">
@@ -253,6 +257,18 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
                   </div>
                 )}
               </div>
+              {showMap && !isWide && (
+                // Panning the map mustn't count as a swipe to the next day
+                <div
+                  aria-label={section === "days" ? "Day map" : "Trip map"}
+                  role="region"
+                  className="-mx-4 mb-4 sm:-mx-6"
+                  onTouchStart={(e) => e.stopPropagation()}
+                  onTouchEnd={(e) => e.stopPropagation()}
+                >
+                  {map("h-64 sm:h-80")}
+                </div>
+              )}
               {section === "days" ? (
                 <>
                   <div ref={dayTop} className="scroll-mt-4 px-1 pb-3">
@@ -277,17 +293,13 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
                 renderSectionPanel()
               )}
             </section>
-            {showMap && (
+            {showMap && isWide && (
               <section
                 aria-label={section === "days" ? "Day map" : "Trip map"}
                 className="md:col-span-3"
               >
                 <div className="md:sticky md:top-[98px] md:h-[calc(100vh-98px)]">
-                  <DayMap
-                    items={mapItems}
-                    edgeToEdge
-                    heightClass="h-[22rem] sm:h-96 md:h-full md:min-h-[360px]"
-                  />
+                  {map("h-full min-h-[360px]")}
                 </div>
               </section>
             )}
