@@ -1,3 +1,4 @@
+import { placePhoto } from "./placePhotos.js";
 // Geoapify geocoding helpers (https://apidocs.geoapify.com/docs/geocoding/)
 const GEOCODE_URL = "https://api.geoapify.com/v1/geocode/search";
 
@@ -66,16 +67,16 @@ export function sameName(asked, found, exclude = []) {
   return within(a, b) || within(b, a);
 }
 
-// The venue or building called `name` in `city` within SEARCH_RADIUS_M of `center`
-// ({ lat, lon }), as { coords: [lat, lon], address }, or null when the map doesn't have it.
-// Searched by name and city only: neighborhoods and street addresses from Claude make the
-// search land on other places.
-export async function geocodePlace({ name, city, country }, center, apiKey) {
+// The venue or building called `name` in `city` within `radius` meters (default
+// SEARCH_RADIUS_M) of `center` ({ lat, lon }), as { coords: [lat, lon], address }, or null
+// when the map doesn't have it. Searched by name and city only: neighborhoods and street
+// addresses from Claude make the search land on other places.
+export async function geocodePlace({ name, city, country }, center, apiKey, { radius = SEARCH_RADIUS_M } = {}) {
   const near = `${center.lon},${center.lat}`;
   const text = [name, city, country].filter(Boolean).join(", ");
   const url =
     `${GEOCODE_URL}?text=${encodeURIComponent(text)}&format=json&limit=1` +
-    `&filter=circle:${near},${SEARCH_RADIUS_M}&bias=proximity:${near}&apiKey=${apiKey}`;
+    `&filter=circle:${near},${radius}&bias=proximity:${near}&apiKey=${apiKey}`;
   const data = await rateLimitedFetchJson(url);
   const result = data.results?.[0];
   const match =
@@ -200,4 +201,75 @@ export async function searchPlaces(query, { city, country }, apiKey, { limit = 6
     .map((r) => ({ title: r.name || r.address_line1 || r.formatted, address: r.formatted || "", coords: [r.lat, r.lon] }))
     .filter((p) => p.title && !seen.has(`${p.title}|${p.address}`) && seen.add(`${p.title}|${p.address}`))
     .slice(0, limit);
+}
+
+// Places to eat within `radius` meters of `coords` ([lat, lon]), closest first, from
+// Geoapify's Places API (https://apidocs.geoapify.com/docs/places/): up to `limit` of
+// { name, cuisine, address, coords }. Only named places. `conditions` narrows them, e.g.
+// ["vegan"] (see FOOD_CONDITIONS). Throws on a network error.
+const FOOD_CATEGORIES = "catering.restaurant,catering.cafe,catering.fast_food,catering.food_court";
+export async function foodPlacesNearby(coords, apiKey, { radius = 800, limit = 8, conditions = [] } = {}) {
+  const [lat, lon] = coords;
+  const url =
+    `https://api.geoapify.com/v2/places?categories=${FOOD_CATEGORIES}` +
+    `&filter=circle:${lon},${lat},${radius}&bias=proximity:${lon},${lat}&limit=${limit + 4}` +
+    (conditions.length ? `&conditions=${conditions.join(",")}` : "") +
+    `&apiKey=${apiKey}`;
+  const data = await rateLimitedFetchJson(url);
+  const cuisine = (p) => {
+    const raw = p.catering?.cuisine || p.datasource?.raw?.cuisine;
+    if (raw) return String(raw).split(/[;,]/)[0].replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+    if ((p.categories || []).includes("catering.cafe")) return "Cafe";
+    if ((p.categories || []).includes("catering.fast_food")) return "Quick bite";
+    return "Restaurant";
+  };
+  return (data.features || [])
+    .map((f) => f.properties || {})
+    .filter((p) => p.name && Number.isFinite(p.lat) && Number.isFinite(p.lon))
+    // The English name when the map has one ("Starbucks" rather than "スターバックス")
+    .map((p) => ({
+      name: p.name_international?.en || p.datasource?.raw?.["name:en"] || p.name,
+      cuisine: cuisine(p),
+      address: p.formatted || p.address_line2 || "",
+      coords: [p.lat, p.lon],
+    }))
+    .slice(0, limit);
+}
+
+// Hours, contact and facilities for one place to eat (the Food map's details, issue #158),
+// from OpenStreetMap via Geoapify's Places API: the named place within 80 m of `coords`
+// ([lat, lon]) whose name matches `name` in any language the map has. Returns null when the
+// map has no such place, otherwise { hours, website, phone, diet, features, photo }: strings,
+// lists or null when the map doesn't say. `photo` (server/placePhotos.js) is from Wikimedia
+// Commons, for the few places that link to one. Throws on a network error.
+const DIET_LABELS = { vegan: "Vegan options", vegetarian: "Vegetarian options", gluten_free: "Gluten-free options", halal: "Halal", kosher: "Kosher" };
+const FEATURE_LABELS = { takeaway: "Takeaway", delivery: "Delivery", outdoor_seating: "Outdoor seating", wheelchair: "Wheelchair accessible" };
+const webUrl = (w) => {
+  const url = String(w || "").trim();
+  if (!url) return null;
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : null;
+  } catch {
+    return null;
+  }
+};
+export async function foodPlaceDetails({ name, coords }, apiKey) {
+  const [lat, lon] = coords;
+  const url =
+    `https://api.geoapify.com/v2/places?categories=catering` +
+    `&filter=circle:${lon},${lat},80&bias=proximity:${lon},${lat}&limit=20&apiKey=${apiKey}`;
+  const data = await rateLimitedFetchJson(url);
+  const names = (p) => [p.name, p.name_international?.en, p.datasource?.raw?.["name:en"]].filter(Boolean);
+  const p = (data.features || []).map((f) => f.properties || {}).find((x) => names(x).some((n) => sameName(name, n)));
+  if (!p) return null;
+  const pick = (obj, labels) => Object.keys(labels).filter((k) => obj?.[k] === true).map((k) => labels[k]);
+  return {
+    hours: p.opening_hours || null,
+    website: webUrl(p.website),
+    phone: p.contact?.phone ? String(p.contact.phone).split(";")[0].trim() : null,
+    diet: pick(p.catering?.diet, DIET_LABELS),
+    features: pick(p.facilities, FEATURE_LABELS),
+    photo: p.wiki_and_media ? await placePhoto(p.wiki_and_media) : null,
+  };
 }

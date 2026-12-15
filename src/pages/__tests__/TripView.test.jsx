@@ -10,7 +10,9 @@ vi.mock("../../hooks/useTrips", () => ({
   useStartGeneration: vi.fn(),
   useEditItinerary: () => ({ mutate: vi.fn(), isError: false }),
   useRegenerateDay: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+  useLoadDayFood: () => loadDayFood,
 }));
+const loadDayFood = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false, isError: false, variables: undefined }));
 vi.mock("../../hooks/useCollab", () => ({ useCollab: () => ({ data: undefined }) }));
 const auth = vi.hoisted(() => ({ user: { id: "me" } }));
 vi.mock("../../context/AuthContext", () => ({ useAuth: () => auth }));
@@ -27,6 +29,7 @@ const { TripView } = await import("../TripPage");
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn(); // not in jsdom
+  window.scrollTo = vi.fn();
 });
 
 const spot = (title) => ({ title, coords: [35, 139], address: `${title} address`, links: {} });
@@ -38,6 +41,11 @@ const itinerary = {
   ],
   spots: { a: spot("Senso-ji"), b: spot("Skytree"), c: spot("Meiji Shrine") },
   events: [],
+  // Food near day 1's stops (issue #158)
+  nearbyFood: {
+    a: { spots: [{ name: "Near Cafe", km: 0.1, coords: [35, 139] }, { name: "Far Soba", km: 1.2, coords: [35, 139] }] },
+    b: { spots: [{ name: "Tower Ramen", km: 0.3, coords: [35, 139] }] },
+  },
 };
 const formData = {
   country: "Japan",
@@ -81,7 +89,7 @@ describe("TripView", () => {
     expect(within(tabs).getAllByRole("button").map((button) => button.textContent.trim())).toEqual([
       "Itinerary",
       "Local events",
-      "Food spots",
+      "Food map",
       "Reservations",
       "Photos",
       "Travel crew",
@@ -175,8 +183,12 @@ describe("TripView", () => {
 
   test("section tabs are always visible and switch panels", async () => {
     renderAt();
-    fireEvent.click(screen.getByRole("button", { name: "Food spots" }));
-    expect(await screen.findByText("Food panel")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Food map" }));
+    expect(await screen.findByRole("heading", { name: "Food near Day 1’s stops" })).toBeInTheDocument();
+    // The city-wide list is one tap away
+    expect(screen.queryByText("Food panel")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Show top food spots across/ }));
+    expect(screen.getByText("Food panel")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Trip map" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Trip section" })).toHaveClass("md:col-span-2");
     expect(screen.getByRole("navigation", { name: "Days" })).toBeInTheDocument();
@@ -221,6 +233,47 @@ describe("TripView", () => {
     fireEvent.touchStart(plan, { touches: [{ clientX: 300, clientY: 100 }] });
     fireEvent.touchEnd(plan, { changedTouches: [{ clientX: 150, clientY: 110 }] });
     await waitFor(() => expect(dayHeading()).toHaveTextContent("Shibuya and Harajuku"));
+  });
+
+  test("each day has a link to its food spots, opening the Food tab on that day", async () => {
+    renderAt("/trip/t1?day=2");
+    fireEvent.click(screen.getByRole("button", { name: /Check local food spots/ }));
+    expect(await screen.findByRole("heading", { name: "Food near Day 2’s stops" })).toBeInTheDocument();
+    expect(location.search).toBe("?day=2&section=food");
+  });
+
+  test("the Food map filters the map and the list by stop and distance, on Update", async () => {
+    renderAt("/trip/t1?section=food&day=1");
+    const map = () => screen.getByTestId("map").textContent;
+    const shown = () => screen.queryAllByRole("list", { name: /Places to eat near/ }).map((l) => within(l).getAllByRole("listitem").map((li) => li.querySelector("p").textContent));
+    expect(map()).toBe("6 pins"); // hotel, 2 stops, 3 places to eat
+    expect(shown()).toEqual([["Near Cafe", "Far Soba"], ["Tower Ramen"]]);
+
+    const filters = within(screen.getByRole("form", { name: "Food map filters" }));
+    const update = filters.getByRole("button", { name: /Update map/ });
+    expect(update).toBeDisabled();
+
+    // Only stop 2: nothing changes until Update
+    fireEvent.change(filters.getByRole("combobox", { name: "Stops" }), { target: { value: "b" } });
+    expect(map()).toBe("6 pins");
+    fireEvent.click(update);
+    expect(map()).toBe("2 pins"); // the stop and its one place, no hotel
+    expect(shown()).toEqual([["Tower Ramen"]]);
+
+    // Every stop, within 0.5 mi / 500 m
+    fireEvent.change(filters.getByRole("combobox", { name: "Stops" }), { target: { value: "all" } });
+    const distance = filters.getByRole("combobox", { name: "Distance" });
+    fireEvent.change(distance, { target: { value: distance.options[2].value } });
+    fireEvent.click(update);
+    expect(shown()).toEqual([["Near Cafe"], ["Tower Ramen"]]);
+    expect(map()).toBe("5 pins");
+
+    // Just the map
+    fireEvent.click(filters.getByRole("button", { name: /Hide list/ }));
+    expect(shown()).toEqual([]);
+    expect(screen.getByTestId("map")).toBeInTheDocument();
+    fireEvent.click(filters.getByRole("button", { name: /Show list/ }));
+    expect(shown()).toHaveLength(2);
   });
 
   test("panning the map on a phone doesn't change day", () => {

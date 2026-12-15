@@ -1,7 +1,10 @@
 import React, { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 
 // Shared overlay + card for every modal. z-index sits above Leaflet (≤1000) and the pinned day strip.
+// Rendered into <body>: inside a frosted (backdrop-filter) or isolated section, a "fixed"
+// overlay would only cover that section and could open off screen or under the sticky bar.
 // Pass layout overrides (width, height, flex) via className.
 export default function Modal({ open, onClose, children, className = "max-w-lg max-h-[90vh] overflow-y-auto" }) {
   useEffect(() => {
@@ -11,7 +14,7 @@ export default function Modal({ open, onClose, children, className = "max-w-lg m
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
@@ -34,6 +37,7 @@ export default function Modal({ open, onClose, children, className = "max-w-lg m
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

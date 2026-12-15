@@ -60,6 +60,10 @@ function requestGeneration(tripId) {
 // call generates 12, each later call adds 10 more. homebase is the hotel/address location
 // ({ type, name, coords }) or null. homebaseOnly skips new spots and just fills in the
 // homebase. The server saves both on the trip.
+// Food near each stop of a day (issue #158, server/dayFood.js): { nearbyFood } for the whole trip
+export const loadDayFood = (tripId, dayKey) =>
+  apiJson("POST", `/api/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayKey)}/food`, null, { auth: true });
+
 export function loadMoreFoodSpots({ tripId, city, homebaseOnly = false }) {
   return postToServer("/api/food-spots", { tripId, city, homebaseOnly });
 }
@@ -129,6 +133,13 @@ export const deleteMyReservation = (who, id) =>
 export const searchPlaces = async (q, { city, country }) => {
   const params = new URLSearchParams({ q, city: city || "", country: country || "" });
   return (await apiJson("GET", `/api/places/search?${params}`, null, { auth: true })).places || [];
+};
+
+// Hours, website, phone and facilities of a place to eat, from the map (issue #158):
+// { hours, website, phone, diet, features }, or null when the map doesn't have the place
+export const getFoodPlaceDetails = async ({ name, coords }) => {
+  const params = new URLSearchParams({ name, lat: String(coords[0]), lon: String(coords[1]) });
+  return (await apiJson("GET", `/api/places/food-details?${params}`, null, { auth: true })).details ?? null;
 };
 
 // A new plan for one day (organizer only), with an optional note; resolves with the trip's
