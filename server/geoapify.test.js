@@ -135,13 +135,14 @@ describe("foodPlaceDetails (issue #158)", () => {
       phone: "+1-212-254-1508",
       diet: ["Vegan options"],
       features: ["Takeaway"],
+      photo: null,
     });
   });
 
   test("matches the English name of a place named in another script", async () => {
     answers.push(() => ({ features: [{ properties: { name: "つし馬", name_international: { en: "Tsushima" } } }] }));
     expect(await foodPlaceDetails({ name: "Tsushima", coords: [35.7, 139.8] }, "key")).toEqual({
-      hours: null, website: null, phone: null, diet: [], features: [],
+      hours: null, website: null, phone: null, diet: [], features: [], photo: null,
     });
   });
 

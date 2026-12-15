@@ -100,6 +100,7 @@ describe("DayFoodPanel", () => {
       phone: "+81 3-0000-0000",
       diet: ["Vegan options"],
       features: ["Takeaway"],
+      photo: { url: "https://upload.wikimedia.org/near-cafe.jpg", credit: "Jim", license: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:Near.jpg" },
     });
     show({ nearbyFood: { a: { spots: [place("Near Cafe", 0.12, { description: "Great matcha.", address: "Asakusa 1" })] } } });
     fireEvent.click(screen.getByRole("button", { name: /Details & links/ }));
@@ -112,6 +113,9 @@ describe("DayFoodPanel", () => {
     expect(dialog.getByText(/^Mon–Sun/)).toBeInTheDocument();
     expect(dialog.getByText("Vegan options")).toBeInTheDocument();
     expect(dialog.getByText("Takeaway")).toBeInTheDocument();
+    expect(dialog.getByRole("img", { name: "Near Cafe" })).toHaveAttribute("src", "https://upload.wikimedia.org/near-cafe.jpg");
+    expect(dialog.getByText(/Photo: Jim, CC BY-SA 4.0/)).toBeInTheDocument();
+    expect(dialog.getByRole("link", { name: "Wikimedia Commons" })).toHaveAttribute("href", "https://commons.wikimedia.org/wiki/File:Near.jpg");
     expect(api.getFoodPlaceDetails).toHaveBeenCalledWith(expect.objectContaining({ name: "Near Cafe", coords: [35.7, 139.8] }));
 
     const walk = new URL(dialog.getByRole("link", { name: /Walk here/ }).getAttribute("href"));
@@ -130,6 +134,7 @@ describe("DayFoodPanel", () => {
     show({ nearbyFood: { a: { spots: [place("Near Cafe", 0.12)] } } });
     fireEvent.click(screen.getByRole("button", { name: /Details & links/ }));
     expect(await screen.findByText(/no hours or contact info/)).toBeInTheDocument();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Google Maps/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Website/ })).not.toBeInTheDocument();
   });
