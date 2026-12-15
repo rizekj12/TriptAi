@@ -3,6 +3,7 @@ import { MapContainer, TileLayer, Marker, Tooltip, useMap } from "react-leaflet"
 import L from "leaflet";
 
 import MarkerInfoModal from "./MarkerInfoModal";
+import FoodPlaceModal from "./trip/FoodPlaceModal";
 import HotelInfoModal from "./HotelInfoModal";
 import { theme } from "../utils/theme";
 
@@ -86,6 +87,7 @@ function FitBounds({ items }) {
 }
 
 // items: stops plus hotels (type: "hotel") and places to eat (type: "food"), each with [lat, lng] coords.
+// A place to eat with `place`, `near` and `city` opens FoodPlaceModal on click.
 // A stop's pin shows its `number` if set (to match a list), otherwise its position.
 // clickable: false turns off the details popup on pin click (the hover tooltip stays).
 // heightClass: Tailwind height classes for the map (responsive ones welcome).
@@ -147,9 +149,14 @@ export default function DayMap({ items = [], clickable = true, heightClass = "h-
           );
         })}
 
-        {/* Places to eat (🍴), tooltip only */}
+        {/* Places to eat (🍴): their details (FoodPlaceModal) when they carry a `place` */}
         {foodList.map((f, i) => (
-          <Marker key={`food-${i}-${f.title}`} position={f.coords} icon={foodDivIcon}>
+          <Marker
+            key={`food-${i}-${f.title}`}
+            position={f.coords}
+            icon={foodDivIcon}
+            eventHandlers={clickable && f.place ? { click: () => setActive(f) } : {}}
+          >
             <Tooltip direction="top" offset={[0, -10]} opacity={0.95}>
               {f.title}
             </Tooltip>
@@ -175,7 +182,8 @@ export default function DayMap({ items = [], clickable = true, heightClass = "h-
       </MapContainer>
 
       <HotelInfoModal hotel={active?.type === "hotel" ? active : null} onClose={() => setActive(null)} />
-      <MarkerInfoModal active={active?.type !== "hotel" ? active : null} onClose={() => setActive(null)} />
+      <MarkerInfoModal active={active && active.type !== "hotel" && active.type !== "food" ? active : null} onClose={() => setActive(null)} />
+      <FoodPlaceModal open={active?.type === "food" ? active : null} onClose={() => setActive(null)} />
     </div>
   );
 }

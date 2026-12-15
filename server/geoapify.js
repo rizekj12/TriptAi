@@ -234,3 +234,39 @@ export async function foodPlacesNearby(coords, apiKey, { radius = 800, limit = 8
     }))
     .slice(0, limit);
 }
+
+// Hours, contact and facilities for one place to eat (the Food map's details, issue #158),
+// from OpenStreetMap via Geoapify's Places API: the named place within 80 m of `coords`
+// ([lat, lon]) whose name matches `name` in any language the map has. Returns null when the
+// map has no such place, otherwise { hours, website, phone, diet, features }: strings, lists or
+// null when the map doesn't say. Throws on a network error.
+const DIET_LABELS = { vegan: "Vegan options", vegetarian: "Vegetarian options", gluten_free: "Gluten-free options", halal: "Halal", kosher: "Kosher" };
+const FEATURE_LABELS = { takeaway: "Takeaway", delivery: "Delivery", outdoor_seating: "Outdoor seating", wheelchair: "Wheelchair accessible" };
+const webUrl = (w) => {
+  const url = String(w || "").trim();
+  if (!url) return null;
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : null;
+  } catch {
+    return null;
+  }
+};
+export async function foodPlaceDetails({ name, coords }, apiKey) {
+  const [lat, lon] = coords;
+  const url =
+    `https://api.geoapify.com/v2/places?categories=catering` +
+    `&filter=circle:${lon},${lat},80&bias=proximity:${lon},${lat}&limit=20&apiKey=${apiKey}`;
+  const data = await rateLimitedFetchJson(url);
+  const names = (p) => [p.name, p.name_international?.en, p.datasource?.raw?.["name:en"]].filter(Boolean);
+  const p = (data.features || []).map((f) => f.properties || {}).find((x) => names(x).some((n) => sameName(name, n)));
+  if (!p) return null;
+  const pick = (obj, labels) => Object.keys(labels).filter((k) => obj?.[k] === true).map((k) => labels[k]);
+  return {
+    hours: p.opening_hours || null,
+    website: webUrl(p.website),
+    phone: p.contact?.phone ? String(p.contact.phone).split(";")[0].trim() : null,
+    diet: pick(p.catering?.diet, DIET_LABELS),
+    features: pick(p.facilities, FEATURE_LABELS),
+  };
+}

@@ -1,10 +1,11 @@
-import React, { useEffect, useRef } from "react";
-import { Loader2, MapPin, RotateCcw, Utensils } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Info, Loader2, RotateCcw, Utensils } from "lucide-react";
 import VoteButton from "./VoteButton";
 import StopComments from "./StopComments";
+import FoodPlaceModal from "./FoodPlaceModal";
 import { useLoadDayFood } from "../../hooks/useTrips";
 import { foodVoteKey } from "../../utils/collab";
-import { gmaps, formatDistance } from "../../utils/helpers";
+import { formatDistance } from "../../utils/helpers";
 import { DEFAULT_FOOD_FILTER, filterDayFood } from "../../utils/foodMap";
 
 // The stops of a day that should have a food list: ones on the map
@@ -20,6 +21,7 @@ const stopsWithFood = (day, spots) => (day?.markers || []).filter((k) => spots?.
 export default function DayFoodPanel({ tripId, day, n, city, spots, nearbyFood = {}, canLoad = false, collab, filter = DEFAULT_FOOD_FILTER, showList = true }) {
   const load = useLoadDayFood(tripId);
   const requested = useRef(new Set());
+  const [openPlace, setOpenPlace] = useState(null);
   const keys = (day?.markers || []).filter((k) => spots?.[k]);
   const missing = stopsWithFood(day, spots).filter((k) => !nearbyFood[k]);
   const loadingThisDay = load.isPending && load.variables?.dayKey === day?.key;
@@ -92,7 +94,14 @@ export default function DayFoodPanel({ tripId, day, n, city, spots, nearbyFood =
               ) : places.length ? (
                 <ul className="mt-3 space-y-3 pl-9" aria-label={`Places to eat near ${stop.title}`}>
                   {places.map((place) => (
-                    <FoodPlace key={`${key}-${place.name}`} place={place} city={city} tripId={tripId} collab={collab} />
+                    <FoodPlace
+                      key={`${key}-${place.name}`}
+                      place={place}
+                      city={city}
+                      tripId={tripId}
+                      collab={collab}
+                      onOpen={() => setOpenPlace({ place, near: { title: stop.title, coords: stop.coords, n: number }, city })}
+                    />
                   ))}
                 </ul>
               ) : list?.length ? (
@@ -105,11 +114,12 @@ export default function DayFoodPanel({ tripId, day, n, city, spots, nearbyFood =
         })}
       </ol>
       )}
+      <FoodPlaceModal open={openPlace} onClose={() => setOpenPlace(null)} />
     </div>
   );
 }
 
-function FoodPlace({ place, city, tripId, collab }) {
+function FoodPlace({ place, city, tripId, collab, onOpen }) {
   const voteKey = foodVoteKey(city, place.name);
   return (
     <li className="rounded-xl bg-white/70 p-3 ring-1 ring-slate-200">
@@ -127,14 +137,13 @@ function FoodPlace({ place, city, tripId, collab }) {
       </div>
       {place.description && <p className="mt-1.5 text-sm text-slate-700">{place.description}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <a
-          href={gmaps(place.address ? `${place.name}, ${place.address}` : `${place.name} ${city || ""}`)}
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          type="button"
+          onClick={onOpen}
           className="inline-flex min-h-[32px] items-center gap-1 text-sm font-semibold text-orchid-800 hover:underline"
         >
-          <MapPin size={14} /> Maps
-        </a>
+          <Info size={14} /> Details &amp; links
+        </button>
       </div>
       {collab && tripId && (
         <div className="mt-1">

@@ -135,6 +135,13 @@ export const searchPlaces = async (q, { city, country }) => {
   return (await apiJson("GET", `/api/places/search?${params}`, null, { auth: true })).places || [];
 };
 
+// Hours, website, phone and facilities of a place to eat, from the map (issue #158):
+// { hours, website, phone, diet, features }, or null when the map doesn't have the place
+export const getFoodPlaceDetails = async ({ name, coords }) => {
+  const params = new URLSearchParams({ name, lat: String(coords[0]), lon: String(coords[1]) });
+  return (await apiJson("GET", `/api/places/food-details?${params}`, null, { auth: true })).details ?? null;
+};
+
 // A new plan for one day (organizer only), with an optional note; resolves with the trip's
 // new { days, spots }
 export const regenerateTripDay = (tripId, dayKey, note) =>

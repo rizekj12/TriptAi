@@ -7,6 +7,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const load = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false, isError: false, variables: undefined, error: null }));
 vi.mock("../../../hooks/useTrips", () => ({ useLoadDayFood: () => load }));
+const api = vi.hoisted(() => ({ getFoodPlaceDetails: vi.fn() }));
+vi.mock("../../../utils/aiService", () => api);
+const auth = vi.hoisted(() => ({ user: { id: "u1" } }));
+vi.mock("../../../context/AuthContext", () => ({ useAuth: () => auth }));
 
 const DayFoodPanel = (await import("../DayFoodPanel")).default;
 const { formatDistance } = await import("../../../utils/helpers");
@@ -27,6 +31,8 @@ const show = (props) =>
   );
 
 beforeEach(() => {
+  api.getFoodPlaceDetails.mockReset();
+  auth.user = { id: "u1" };
   Object.assign(load, { isPending: false, isError: false, variables: undefined, error: null });
   load.mutate.mockReset();
 });
@@ -48,7 +54,7 @@ describe("DayFoodPanel", () => {
     expect(near.getByText(formatDistance(0.12))).toBeInTheDocument(); // "<0.1 mi" or "100 m", by locale
     expect(near.getByText("Great matcha.")).toBeInTheDocument();
     expect(near.getByText(/nearby on the map/)).toBeInTheDocument();
-    expect(near.getAllByRole("link", { name: /Maps/ })).toHaveLength(2);
+    expect(near.getAllByRole("button", { name: /Details & links/ })).toHaveLength(2);
 
     expect(screen.getByText("No places to eat found within a short walk.")).toBeInTheDocument();
     expect(screen.getByText(/isn’t on the map/)).toBeInTheDocument();
@@ -85,5 +91,54 @@ describe("DayFoodPanel", () => {
     load.mutate.mockClear();
     fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
     expect(load.mutate).toHaveBeenCalledWith({ dayKey: "d1" });
+  });
+
+  test("Details & links opens the place with its hours and contact info from the map, and links", async () => {
+    api.getFoodPlaceDetails.mockResolvedValue({
+      hours: "Mo-Su 11:00-22:00",
+      website: "https://nearcafe.jp/",
+      phone: "+81 3-0000-0000",
+      diet: ["Vegan options"],
+      features: ["Takeaway"],
+    });
+    show({ nearbyFood: { a: { spots: [place("Near Cafe", 0.12, { description: "Great matcha.", address: "Asakusa 1" })] } } });
+    fireEvent.click(screen.getByRole("button", { name: /Details & links/ }));
+
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("heading", { name: "Near Cafe" })).toBeInTheDocument();
+    expect(dialog.getByText(/from stop 1, Senso-ji/)).toBeInTheDocument();
+    expect(dialog.getByText("Asakusa 1")).toBeInTheDocument();
+    expect(await dialog.findByText("Hours")).toBeInTheDocument();
+    expect(dialog.getByText(/^Mon–Sun/)).toBeInTheDocument();
+    expect(dialog.getByText("Vegan options")).toBeInTheDocument();
+    expect(dialog.getByText("Takeaway")).toBeInTheDocument();
+    expect(api.getFoodPlaceDetails).toHaveBeenCalledWith(expect.objectContaining({ name: "Near Cafe", coords: [35.7, 139.8] }));
+
+    const walk = new URL(dialog.getByRole("link", { name: /Walk here/ }).getAttribute("href"));
+    expect(walk.searchParams.get("origin")).toBe("35.71,139.79");
+    expect(dialog.getByRole("link", { name: /Google Maps/ })).toBeInTheDocument();
+    expect(dialog.getByRole("link", { name: /Apple Maps/ })).toBeInTheDocument();
+    expect(dialog.getByRole("link", { name: /Website/ })).toHaveAttribute("href", "https://nearcafe.jp/");
+    expect(dialog.getByRole("link", { name: /Call/ })).toHaveAttribute("href", "tel:+81300000000");
+
+    fireEvent.click(dialog.getByRole("button", { name: "Close" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  test("a place the map knows nothing about still gets the map links", async () => {
+    api.getFoodPlaceDetails.mockResolvedValue(null);
+    show({ nearbyFood: { a: { spots: [place("Near Cafe", 0.12)] } } });
+    fireEvent.click(screen.getByRole("button", { name: /Details & links/ }));
+    expect(await screen.findByText(/no hours or contact info/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Google Maps/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Website/ })).not.toBeInTheDocument();
+  });
+
+  test("signed-out viewers get the place and its links without a lookup", () => {
+    auth.user = null;
+    show({ nearbyFood: { a: { spots: [place("Near Cafe", 0.12)] } } });
+    fireEvent.click(screen.getByRole("button", { name: /Details & links/ }));
+    expect(screen.getByRole("link", { name: /Walk here/ })).toBeInTheDocument();
+    expect(api.getFoodPlaceDetails).not.toHaveBeenCalled();
   });
 });

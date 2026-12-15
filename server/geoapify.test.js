@@ -1,7 +1,7 @@
 // Locating the traveler's hotel or homebase (issue #35): saved coordinates first, then the
 // address, then (for hotels) the hotel's name. fetch is mocked.
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
-import { locateHomebase, geocodePlace, sameName, foodPlacesNearby } from "./geoapify.js";
+import { locateHomebase, geocodePlace, sameName, foodPlacesNearby, foodPlaceDetails } from "./geoapify.js";
 
 const answers = [];
 const fetchMock = vi.fn(async (url) => ({ json: async () => answers.shift()?.(url) ?? { results: [] } }));
@@ -108,5 +108,47 @@ describe("foodPlacesNearby (issue #158)", () => {
     expect(url.pathname).toBe("/v2/places");
     expect(url.searchParams.get("filter")).toBe("circle:139.7745,35.7156,600");
     expect(url.searchParams.get("conditions")).toBe("vegan");
+  });
+});
+
+describe("foodPlaceDetails (issue #158)", () => {
+  const nyc = {
+    name: "Mr. Taka Ramen",
+    lat: 40.72,
+    lon: -73.98,
+    opening_hours: "Mo-Su 12:00-23:00",
+    website: "www.mrtakaramen.net",
+    contact: { phone: "+1-212-254-1508;+1-212-000-0000" },
+    facilities: { takeaway: true, outdoor_seating: false, internet_access: true },
+    catering: { cuisine: "ramen", diet: { vegan: true, vegetarian: false } },
+  };
+
+  test("the matching place's hours, website, phone, diet options and facilities", async () => {
+    answers.push((url) => {
+      const u = new URL(url);
+      expect(u.searchParams.get("filter")).toBe("circle:-73.98,40.72,80");
+      return { features: [{ properties: { name: "Other Place" } }, { properties: nyc }] };
+    });
+    expect(await foodPlaceDetails({ name: "Mr Taka Ramen", coords: [40.72, -73.98] }, "key")).toEqual({
+      hours: "Mo-Su 12:00-23:00",
+      website: "https://www.mrtakaramen.net/",
+      phone: "+1-212-254-1508",
+      diet: ["Vegan options"],
+      features: ["Takeaway"],
+    });
+  });
+
+  test("matches the English name of a place named in another script", async () => {
+    answers.push(() => ({ features: [{ properties: { name: "つし馬", name_international: { en: "Tsushima" } } }] }));
+    expect(await foodPlaceDetails({ name: "Tsushima", coords: [35.7, 139.8] }, "key")).toEqual({
+      hours: null, website: null, phone: null, diet: [], features: [],
+    });
+  });
+
+  test("null when no place nearby has that name; unsafe websites are dropped", async () => {
+    answers.push(() => ({ features: [{ properties: { name: "Somewhere Else" } }] }));
+    expect(await foodPlaceDetails({ name: "Tsushima", coords: [35.7, 139.8] }, "key")).toBeNull();
+    answers.push(() => ({ features: [{ properties: { name: "Tsushima", website: "javascript:alert(1)" } }] }));
+    expect((await foodPlaceDetails({ name: "Tsushima", coords: [35.7, 139.8] }, "key")).website).toBeNull();
   });
 });

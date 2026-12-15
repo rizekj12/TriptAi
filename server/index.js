@@ -10,7 +10,7 @@ import cors from "cors";
 import { createClient } from "@supabase/supabase-js";
 import { tripLengthDays, isAllowedTripLength, MAX_TRIP_DAYS } from "../shared/tripLength.js";
 import { addFoodSpots } from "./foodSpots.js";
-import { geocodeCity, locateHomebase, searchPlaces } from "./geoapify.js";
+import { geocodeCity, locateHomebase, searchPlaces, foodPlaceDetails } from "./geoapify.js";
 import { buildTripPdf } from "./pdf.js";
 import { registerCrewRoutes, withoutPrivateDetails } from "./crew.js";
 import { registerMemberReservationRoutes } from "./memberReservations.js";
@@ -74,7 +74,7 @@ app.use(["/api/invites", "/api/guest"], guards.limits.public);
 app.post("/api/invites/:token/join", guards.limits.join);
 // Geoapify lookups are only used from the signed-in questionnaire; without this, anyone
 // could use the server as a free proxy and exhaust the quota
-app.use(["/api/search-hotels", "/api/validate-address", "/api/places/search"], guards.requireUser, guards.limits.geo);
+app.use(["/api/search-hotels", "/api/validate-address", "/api/places/search", "/api/places/food-details"], guards.requireUser, guards.limits.geo);
 
 // In-app notifications (join requests, approvals, itinerary ready/failed)
 const notifier = createNotifier({ supabaseUrl: SUPABASE_URL, serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY });
@@ -488,6 +488,34 @@ app.get("/api/places/search", async (req, res) => {
   } catch (err) {
     logger.error({ err }, "Place search failed");
     res.status(502).json({ error: "Place search isn't available right now. Please try again." });
+  }
+});
+
+// Hours, website, phone and facilities of one place to eat on the Food map (issue #158), from
+// OpenStreetMap: { details: {...} }, or { details: null } when the map doesn't have the place.
+// Kept for a day per place, so reopening a place costs no lookup.
+const foodDetailsCache = new Map();
+const FOOD_DETAILS_TTL = 24 * 60 * 60 * 1000;
+const FOOD_DETAILS_MAX = 2000;
+app.get("/api/places/food-details", async (req, res) => {
+  const name = String(req.query.name || "").trim().slice(0, 120);
+  const lat = Number(req.query.lat);
+  const lon = Number(req.query.lon);
+  const apiKey = process.env.GEOAPIFY_API_KEY;
+  if (!apiKey) return res.status(500).json({ error: "Place details aren't set up on the server" });
+  if (!name || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) return res.status(400).json({ error: "A name and coordinates are needed" });
+
+  const key = `${name.toLowerCase()}|${lat.toFixed(5)}|${lon.toFixed(5)}`;
+  const hit = foodDetailsCache.get(key);
+  if (hit && Date.now() - hit.at < FOOD_DETAILS_TTL) return res.json({ details: hit.details });
+  try {
+    const details = await foodPlaceDetails({ name, coords: [lat, lon] }, apiKey);
+    if (foodDetailsCache.size >= FOOD_DETAILS_MAX) foodDetailsCache.delete(foodDetailsCache.keys().next().value);
+    foodDetailsCache.set(key, { details, at: Date.now() });
+    res.json({ details });
+  } catch (err) {
+    logger.error({ err }, "Food place details failed");
+    res.status(502).json({ error: "Place details aren't available right now." });
   }
 });
 

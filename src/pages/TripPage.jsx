@@ -177,6 +177,9 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
   const dayStops = (activeDay.markers || []).filter((k) => itinerary.spots?.[k]);
   const appliedFoodFilter = foodFilter.dayKey === activeDay.key ? foodFilter : DEFAULT_FOOD_FILTER;
 
+  // The day's city, for likes and comments on food and for map searches
+  const dayCity = days[dayIndex]?.city || activeDay.city || (formData.cities || []).find((c) => c.name)?.name;
+
   const mapItems = useMemo(() => {
     // Food map: the chosen stops (all by default) and their places to eat within the distance
     if (section === "food") {
@@ -184,8 +187,9 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
       for (const { key, n, places } of filterDayFood(dayStops, itinerary.nearbyFood, appliedFoodFilter)) {
         const stop = itinerary.spots[key];
         if (stop?.coords) items.push({ id: `m-${key}`, title: stop.title, coords: stop.coords, number: n });
+        const near = { title: stop?.title, coords: stop?.coords, n };
         for (const place of places) {
-          if (place.coords) items.push({ id: `food-${key}-${place.name}`, title: place.name, coords: place.coords, type: "food" });
+          if (place.coords) items.push({ id: `food-${key}-${place.name}`, title: place.name, coords: place.coords, type: "food", place, near, city: dayCity });
         }
       }
       // The hotel only with every stop, so picking one stop zooms in on it
@@ -204,7 +208,7 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
       type: "hotel",
     };
     return [hotelMarker, ...items];
-  }, [activeDay, itinerary, section, appliedFoodFilter.stop, appliedFoodFilter.maxKm]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeDay, itinerary, section, appliedFoodFilter.stop, appliedFoodFilter.maxKm, dayCity]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const meta = days[dayIndex];
   const renderSectionPanel = () => {
@@ -243,7 +247,7 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
           tripId={tripId}
           day={activeDay}
           n={meta.n}
-          city={meta.city || activeDay.city || cityNames[0]}
+          city={dayCity}
           spots={itinerary.spots}
           nearbyFood={itinerary.nearbyFood}
           canLoad={viewer !== "guest" && canEdit}
