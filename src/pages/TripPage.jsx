@@ -12,6 +12,7 @@ import PhotosPanel from "../components/photos/PhotosPanel";
 import TripHeader, { TripSectionTabs } from "../components/trip/TripHeader";
 import DayStrip from "../components/trip/DayStrip";
 import DayDetails from "../components/trip/DayDetails";
+import DayFoodPanel from "../components/trip/DayFoodPanel";
 import { useAuth } from "../context/AuthContext";
 import LoadingScreen from "../components/LoadingScreen";
 import GeneratingScreen from "../components/GeneratingScreen";
@@ -150,6 +151,7 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
   const openSection = (id) => setParams({ section: id === "days" ? null : id });
   const dayTop = useRef(null);
   const stickyBar = useRef(null);
+  const [showCityFood, setShowCityFood] = useState(false);
   const selectDay = (i) => {
     if (i < 0 || i >= days.length) return;
     // Always in the URL, even day 1: without it the page would go back to today
@@ -170,6 +172,14 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
     const items = (activeDay.markers || [])
       .map((k, i) => toMarker(itinerary.spots[k], i))
       .filter(Boolean);
+    // Food tab: the places to eat near the day's stops too (issue #158)
+    if (section === "food") {
+      for (const key of activeDay.markers || []) {
+        for (const place of itinerary.nearbyFood?.[key]?.spots || []) {
+          if (place.coords) items.push({ id: `food-${key}-${place.name}`, title: place.name, coords: place.coords, type: "food" });
+        }
+      }
+    }
     if (!activeDay.hotel) return items;
     const hotelMarker = {
       id: `hotel-${activeDay.hotel.key || 'main'}`,
@@ -179,7 +189,7 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
       type: "hotel",
     };
     return [hotelMarker, ...items];
-  }, [activeDay, itinerary]);
+  }, [activeDay, itinerary, section]);
 
   const meta = days[dayIndex];
   const renderSectionPanel = () => {
@@ -210,15 +220,43 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
     if (section === "crew") {
       return <CrewPanel tripId={tripId} destination={name} crew={crew} />;
     }
+    // Food near the day's stops (issue #158); the city-wide list is one tap away
+    const cityNames = (formData.cities || []).map((c) => c.name).filter(Boolean);
     return (
-      <FoodSpotsPanel
-        tripId={tripId}
-        cities={(formData.cities || []).map((c) => c.name).filter(Boolean)}
-        foodSpots={foodSpots}
-        homebases={homebases}
-        readOnly={viewer !== "owner"}
-        collab={collab}
-      />
+      <>
+        <DayFoodPanel
+          tripId={tripId}
+          day={activeDay}
+          n={meta.n}
+          city={meta.city || activeDay.city || cityNames[0]}
+          spots={itinerary.spots}
+          nearbyFood={itinerary.nearbyFood}
+          canLoad={viewer !== "guest" && canEdit}
+          collab={collab}
+        />
+        <div className="mt-6 border-t-2 border-slate-200 pt-4">
+          <button
+            type="button"
+            onClick={() => setShowCityFood((v) => !v)}
+            aria-expanded={showCityFood}
+            className="inline-flex min-h-[44px] items-center gap-2 text-sm font-bold text-orchid-800 hover:underline"
+          >
+            {showCityFood ? "Hide" : "Show"} top food spots across {cityNames.length === 1 ? cityNames[0] : "the trip's cities"}
+          </button>
+          {showCityFood && (
+            <div className="mt-2">
+              <FoodSpotsPanel
+                tripId={tripId}
+                cities={cityNames}
+                foodSpots={foodSpots}
+                homebases={homebases}
+                readOnly={viewer !== "owner"}
+                collab={collab}
+              />
+            </div>
+          )}
+        </div>
+      </>
     );
   };
   const showMap = section !== "photos" && section !== "crew";
@@ -305,6 +343,11 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
                     days={days}
                     country={formData.country}
                     collab={collab}
+                    onFindFood={() => {
+                      openSection("food");
+                      // Start the day's food list from the top, not where the plan was scrolled to
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
                   />
                 </>
               ) : (

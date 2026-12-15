@@ -60,6 +60,10 @@ function requestGeneration(tripId) {
 // call generates 12, each later call adds 10 more. homebase is the hotel/address location
 // ({ type, name, coords }) or null. homebaseOnly skips new spots and just fills in the
 // homebase. The server saves both on the trip.
+// Food near each stop of a day (issue #158, server/dayFood.js): { nearbyFood } for the whole trip
+export const loadDayFood = (tripId, dayKey) =>
+  apiJson("POST", `/api/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayKey)}/food`, null, { auth: true });
+
 export function loadMoreFoodSpots({ tripId, city, homebaseOnly = false }) {
   return postToServer("/api/food-spots", { tripId, city, homebaseOnly });
 }

@@ -18,6 +18,7 @@ import { registerTravelDocumentRoutes } from "./travelDocuments.js";
 import { registerTripPhotoRoutes } from "./tripPhotos.js";
 import { registerAccountRoutes } from "./account.js";
 import { registerCityImageRoutes } from "./cityImages.js";
+import { registerDayFoodRoutes } from "./dayFood.js";
 import { registerSavedTravelerRoutes } from "./savedTravelers.js";
 import { registerCollaborationRoutes } from "./collaboration.js";
 import { canEditRole } from "../shared/collab.js";
@@ -141,6 +142,14 @@ registerCityImageRoutes(app, {
   unsplashKey: process.env.UNSPLASH_ACCESS_KEY,
   hourlyLimit: Number(process.env.UNSPLASH_HOURLY_LIMIT) || undefined,
   requireUser: guards.requireUser,
+});
+// Food near each stop of a day (issue #158); one Claude call per day, counted like food spots
+registerDayFoodRoutes(app, {
+  supabaseUrl: SUPABASE_URL,
+  serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  anthropicKey: ANTHROPIC_API_KEY,
+  geoapifyKey: process.env.GEOAPIFY_API_KEY,
+  middleware: [guards.limits.ai, guards.requireUser, guards.dailyAi("food_spots")],
 });
 registerCollaborationRoutes(app, {
   supabaseUrl: SUPABASE_URL,

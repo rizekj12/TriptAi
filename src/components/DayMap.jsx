@@ -30,6 +30,21 @@ function numberIcon(n, color) {
   });
 }
 
+// A small fork-and-knife pin for a place to eat (Food tab), so it isn't mistaken for a stop
+function foodIcon() {
+  const html = `
+    <div style="
+      background:#fff;
+      width:24px;height:24px;
+      border-radius:9999px;
+      display:flex;align-items:center;justify-content:center;
+      font-size:13px;line-height:1;
+      box-shadow:0 2px 6px rgba(0,0,0,.25);
+      border:2px solid ${theme.markerColor};
+    ">🍴</div>`;
+  return new L.DivIcon({ className: "food-icon", html, iconSize: [24, 24], iconAnchor: [12, 20], popupAnchor: [0, -20] });
+}
+
 function hotelIcon() {
   const html = `
     <div style="
@@ -70,7 +85,7 @@ function FitBounds({ items }) {
   return null;
 }
 
-// items: stops plus hotels (type: "hotel"), each with [lat, lng] coords.
+// items: stops plus hotels (type: "hotel") and places to eat (type: "food"), each with [lat, lng] coords.
 // A stop's pin shows its `number` if set (to match a list), otherwise its position.
 // clickable: false turns off the details popup on pin click (the hover tooltip stays).
 // heightClass: Tailwind height classes for the map (responsive ones welcome).
@@ -78,7 +93,7 @@ export default function DayMap({ items = [], clickable = true, heightClass = "h-
   const [active, setActive] = useState(null);
 
   const spots = useMemo(
-    () => items.filter((it) => it?.type !== "hotel" && Array.isArray(it?.coords)),
+    () => items.filter((it) => it?.type !== "hotel" && it?.type !== "food" && Array.isArray(it?.coords)),
     [items]
   );
 
@@ -86,6 +101,11 @@ export default function DayMap({ items = [], clickable = true, heightClass = "h-
     () => items.filter((it) => it?.type === "hotel" && Array.isArray(it?.coords)),
     [items]
   );
+  const foodList = useMemo(
+    () => items.filter((it) => it?.type === "food" && Array.isArray(it?.coords)),
+    [items]
+  );
+  const foodDivIcon = useMemo(() => foodIcon(), []);
 
 
   const iconCache = useRef({});
@@ -126,6 +146,15 @@ export default function DayMap({ items = [], clickable = true, heightClass = "h-
             </Marker>
           );
         })}
+
+        {/* Places to eat (🍴), tooltip only */}
+        {foodList.map((f, i) => (
+          <Marker key={`food-${i}-${f.title}`} position={f.coords} icon={foodDivIcon}>
+            <Tooltip direction="top" offset={[0, -10]} opacity={0.95}>
+              {f.title}
+            </Tooltip>
+          </Marker>
+        ))}
 
         {/* Hotels (🏨) */}
         {hotelList.map((h, i) => {

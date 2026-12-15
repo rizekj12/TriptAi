@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { BedDouble, MapPin, PlayCircle, Ticket, CloudRain, Check, Pencil } from "lucide-react";
+import { BedDouble, MapPin, PlayCircle, Ticket, CloudRain, Check, Pencil, Utensils } from "lucide-react";
 import EditDay from "./EditDay";
 import VoteButton from "./VoteButton";
 import StopComments from "./StopComments";
@@ -16,7 +16,8 @@ const section = "border-b border-slate-300 py-5 first:pt-0 last:border-b-0";
 // sees what's been ticked off. `days` (describeDays) and `country` are for editing.
 // `collab` (useCollab's data, signed-in viewers; issue #38) adds a thumbs up and comments on
 // each stop, and on a trip with a crew, the day's suggested stops. Editors get `canEdit` too.
-export default function DayDetails({ day, spots, canEdit = false, tripId, days = [], country, collab }) {
+// `onFindFood` adds a "Check local food spots" button that opens this day in the Food tab (issue #158).
+export default function DayDetails({ day, spots, canEdit = false, tripId, days = [], country, collab, onFindFood }) {
   const [editing, setEditing] = useState(false);
   const crew = hasCrew(collab) ? collab : null;
   const edit = useEditItinerary(tripId);
@@ -122,6 +123,15 @@ export default function DayDetails({ day, spots, canEdit = false, tripId, days =
           <p className="text-sm text-slate-600">No stops planned for this day.</p>
         )}
         {!editing && edit.isError && <p className="mt-3 text-sm text-red-600">Couldn't save that: {edit.error.message}</p>}
+        {!editing && onFindFood && stops.length > 0 && (
+          <button
+            type="button"
+            onClick={onFindFood}
+            className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl px-3.5 text-sm font-bold text-orchid-800 ring-1 ring-orchid-200 transition hover:bg-orchid-50"
+          >
+            <Utensils size={16} aria-hidden="true" /> Check local food spots
+          </button>
+        )}
       </section>
 
       {crew && !editing && <DaySuggestions tripId={tripId} day={day} country={country} collab={crew} />}

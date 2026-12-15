@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../utils/supabase";
 import { fetchTrips, fetchTrip, deleteTrip, saveDraft, tripStatus, updateTripFormData, markPdfDownloaded, editItinerary } from "../utils/trips";
-import { startGeneration, loadMoreFoodSpots, downloadTripPdf, refreshTripEvents, regenerateTripDay, editTripItinerary } from "../utils/aiService";
+import { startGeneration, loadMoreFoodSpots, loadDayFood, downloadTripPdf, refreshTripEvents, regenerateTripDay, editTripItinerary } from "../utils/aiService";
 import { applyEdit } from "../../shared/itineraryEdits.js";
 import { useAuth } from "../context/AuthContext";
 import { tripName, useHomeCountry } from "../utils/tripName";
@@ -109,6 +109,18 @@ export function useLoadFoodSpots(tripId) {
         foodSpots: { ...trip.foodSpots, [city]: spots },
         homebases: { ...trip.homebases, [city]: homebase },
       });
+    },
+  });
+}
+
+// Food near the stops of one day (issue #158): mutate({ dayKey }); saves the trip's new
+// nearbyFood map into its cache
+export function useLoadDayFood(tripId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ dayKey }) => loadDayFood(tripId, dayKey),
+    onSuccess: ({ nearbyFood }) => {
+      qc.setQueryData(["trip", tripId], (trip) => trip && { ...trip, itinerary_data: { ...trip.itinerary_data, nearbyFood } });
     },
   });
 }

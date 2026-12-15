@@ -1,7 +1,7 @@
 // Locating the traveler's hotel or homebase (issue #35): saved coordinates first, then the
 // address, then (for hotels) the hotel's name. fetch is mocked.
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
-import { locateHomebase, geocodePlace, sameName } from "./geoapify.js";
+import { locateHomebase, geocodePlace, sameName, foodPlacesNearby } from "./geoapify.js";
 
 const answers = [];
 const fetchMock = vi.fn(async (url) => ({ json: async () => answers.shift()?.(url) ?? { results: [] } }));
@@ -87,5 +87,26 @@ describe("geocodePlace", () => {
   test("only venues and buildings, not streets or districts", async () => {
     answers.push(() => result({ name: "Arashiyama", result_type: "city" }));
     expect(await geocodePlace({ name: "Arashiyama", city: "Kyoto" }, center, "key")).toBeNull();
+  });
+});
+
+describe("foodPlacesNearby (issue #158)", () => {
+  test("named places to eat around a point, English names first, with a cuisine and dietary filter", async () => {
+    answers.push(() => ({
+      features: [
+        { properties: { name: "スターバックス", name_international: { en: "Starbucks" }, categories: ["catering.cafe"], lat: 35.7, lon: 139.7, formatted: "Ueno" } },
+        { properties: { name: "Soba Ya", catering: { cuisine: "japanese;noodle" }, lat: 35.71, lon: 139.71, address_line2: "Taito" } },
+        { properties: { categories: ["catering.restaurant"], lat: 35.7, lon: 139.7 } },
+      ],
+    }));
+    const places = await foodPlacesNearby([35.7156, 139.7745], "key", { radius: 600, conditions: ["vegan"] });
+    expect(places).toEqual([
+      { name: "Starbucks", cuisine: "Cafe", address: "Ueno", coords: [35.7, 139.7] },
+      { name: "Soba Ya", cuisine: "Japanese", address: "Taito", coords: [35.71, 139.71] },
+    ]);
+    const url = new URL(fetchMock.mock.calls[0][0]);
+    expect(url.pathname).toBe("/v2/places");
+    expect(url.searchParams.get("filter")).toBe("circle:139.7745,35.7156,600");
+    expect(url.searchParams.get("conditions")).toBe("vegan");
   });
 });

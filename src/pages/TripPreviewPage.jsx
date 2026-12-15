@@ -27,7 +27,27 @@ const day = (n, title, markers) => ({
   rainyDayBackup: "Spend the afternoon at the Tokyo National Museum instead.",
   hotel: { name: "Hotel Sakura", address: "Ginza, Tokyo", coords: [35.6717, 139.765] },
 });
+// Food near the stops (issue #158), as server/dayFood.js saves it
+const near = ([lat, lng], i) => [lat + 0.0012 * (i + 1), lng + 0.0008 * (i % 2 ? -1 : 1)];
+const nearbyFood = Object.fromEntries(
+  SIGHTS.map(([title, lat, lng], s) => [
+    `s${s}`,
+    {
+      spots: ["Kissa Matsu", "Soba Hiroshi", "Tempura Daikoku"].map((name, i) => ({
+        name: `${name} ${title.split(" ")[0]}`,
+        cuisine: ["Cafe", "Soba", "Tempura"][i],
+        price: ["$", "$$", "$$$"][i],
+        description: i === 2 ? undefined : "A sample pick, with a line on what to order.",
+        coords: near([lat, lng], i),
+        km: 0.15 * (i + 1),
+        source: i === 2 ? "map" : "ai",
+      })),
+    },
+  ])
+);
+
 const itinerary = {
+  nearbyFood,
   days: [
     day(1, "Old Tokyo: Asakusa and Ueno", keys.slice(0, 5)),
     day(2, "Electric town and gardens", keys.slice(4, 8)),

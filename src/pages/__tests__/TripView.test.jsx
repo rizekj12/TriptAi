@@ -10,7 +10,9 @@ vi.mock("../../hooks/useTrips", () => ({
   useStartGeneration: vi.fn(),
   useEditItinerary: () => ({ mutate: vi.fn(), isError: false }),
   useRegenerateDay: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+  useLoadDayFood: () => loadDayFood,
 }));
+const loadDayFood = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false, isError: false, variables: undefined }));
 vi.mock("../../hooks/useCollab", () => ({ useCollab: () => ({ data: undefined }) }));
 const auth = vi.hoisted(() => ({ user: { id: "me" } }));
 vi.mock("../../context/AuthContext", () => ({ useAuth: () => auth }));
@@ -27,6 +29,7 @@ const { TripView } = await import("../TripPage");
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn(); // not in jsdom
+  window.scrollTo = vi.fn();
 });
 
 const spot = (title) => ({ title, coords: [35, 139], address: `${title} address`, links: {} });
@@ -176,7 +179,11 @@ describe("TripView", () => {
   test("section tabs are always visible and switch panels", async () => {
     renderAt();
     fireEvent.click(screen.getByRole("button", { name: "Food spots" }));
-    expect(await screen.findByText("Food panel")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Food near Day 1’s stops" })).toBeInTheDocument();
+    // The city-wide list is one tap away
+    expect(screen.queryByText("Food panel")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Show top food spots across/ }));
+    expect(screen.getByText("Food panel")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Trip map" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Trip section" })).toHaveClass("md:col-span-2");
     expect(screen.getByRole("navigation", { name: "Days" })).toBeInTheDocument();
@@ -221,6 +228,13 @@ describe("TripView", () => {
     fireEvent.touchStart(plan, { touches: [{ clientX: 300, clientY: 100 }] });
     fireEvent.touchEnd(plan, { changedTouches: [{ clientX: 150, clientY: 110 }] });
     await waitFor(() => expect(dayHeading()).toHaveTextContent("Shibuya and Harajuku"));
+  });
+
+  test("each day has a link to its food spots, opening the Food tab on that day", async () => {
+    renderAt("/trip/t1?day=2");
+    fireEvent.click(screen.getByRole("button", { name: /Check local food spots/ }));
+    expect(await screen.findByRole("heading", { name: "Food near Day 2’s stops" })).toBeInTheDocument();
+    expect(location.search).toBe("?day=2&section=food");
   });
 
   test("panning the map on a phone doesn't change day", () => {
