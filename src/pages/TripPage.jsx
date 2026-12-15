@@ -13,6 +13,8 @@ import TripHeader, { TripSectionTabs } from "../components/trip/TripHeader";
 import DayStrip from "../components/trip/DayStrip";
 import DayDetails from "../components/trip/DayDetails";
 import DayFoodPanel from "../components/trip/DayFoodPanel";
+import FoodMapControls from "../components/trip/FoodMapControls";
+import { ALL_STOPS, DEFAULT_FOOD_FILTER, filterDayFood } from "../utils/foodMap";
 import { useAuth } from "../context/AuthContext";
 import LoadingScreen from "../components/LoadingScreen";
 import GeneratingScreen from "../components/GeneratingScreen";
@@ -124,7 +126,7 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
   const sections = [
     { id: "days", label: "Itinerary" },
     { id: "events", label: "Local events" },
-    { id: "food", label: "Food spots" },
+    { id: "food", label: "Food map" },
     { id: "reservations", label: viewer === "owner" ? "Reservations" : "My reservations" },
     { id: "photos", label: "Photos" },
     { id: "crew", label: "Travel crew" },
@@ -152,6 +154,9 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
   const dayTop = useRef(null);
   const stickyBar = useRef(null);
   const [showCityFood, setShowCityFood] = useState(false);
+  // Food map filters, for one day at a time (a new day starts from all stops, any distance)
+  const [foodFilter, setFoodFilter] = useState({ dayKey: null, ...DEFAULT_FOOD_FILTER });
+  const [showFoodList, setShowFoodList] = useState(true);
   const selectDay = (i) => {
     if (i < 0 || i >= days.length) return;
     // Always in the URL, even day 1: without it the page would go back to today
@@ -168,18 +173,28 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
   };
   const swipe = useSwipe({ onLeft: () => selectDay(dayIndex + 1), onRight: () => selectDay(dayIndex - 1) });
 
+  // The day's stops, numbered as on the map and in the plan
+  const dayStops = (activeDay.markers || []).filter((k) => itinerary.spots?.[k]);
+  const appliedFoodFilter = foodFilter.dayKey === activeDay.key ? foodFilter : DEFAULT_FOOD_FILTER;
+
   const mapItems = useMemo(() => {
-    const items = (activeDay.markers || [])
-      .map((k, i) => toMarker(itinerary.spots[k], i))
-      .filter(Boolean);
-    // Food tab: the places to eat near the day's stops too (issue #158)
+    // Food map: the chosen stops (all by default) and their places to eat within the distance
     if (section === "food") {
-      for (const key of activeDay.markers || []) {
-        for (const place of itinerary.nearbyFood?.[key]?.spots || []) {
+      const items = [];
+      for (const { key, n, places } of filterDayFood(dayStops, itinerary.nearbyFood, appliedFoodFilter)) {
+        const stop = itinerary.spots[key];
+        if (stop?.coords) items.push({ id: `m-${key}`, title: stop.title, coords: stop.coords, number: n });
+        for (const place of places) {
           if (place.coords) items.push({ id: `food-${key}-${place.name}`, title: place.name, coords: place.coords, type: "food" });
         }
       }
+      // The hotel only with every stop, so picking one stop zooms in on it
+      if (appliedFoodFilter.stop !== ALL_STOPS || !activeDay.hotel?.coords) return items;
+      return [{ id: "hotel-main", title: activeDay.hotel.name || "Hotel", coords: activeDay.hotel.coords, isHotel: true, type: "hotel" }, ...items];
     }
+    const items = (activeDay.markers || [])
+      .map((k, i) => toMarker(itinerary.spots[k], i))
+      .filter(Boolean);
     if (!activeDay.hotel) return items;
     const hotelMarker = {
       id: `hotel-${activeDay.hotel.key || 'main'}`,
@@ -189,7 +204,7 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
       type: "hotel",
     };
     return [hotelMarker, ...items];
-  }, [activeDay, itinerary, section]);
+  }, [activeDay, itinerary, section, appliedFoodFilter.stop, appliedFoodFilter.maxKm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const meta = days[dayIndex];
   const renderSectionPanel = () => {
@@ -233,8 +248,10 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
           nearbyFood={itinerary.nearbyFood}
           canLoad={viewer !== "guest" && canEdit}
           collab={collab}
+          filter={appliedFoodFilter}
+          showList={showFoodList}
         />
-        <div className="mt-6 border-t-2 border-slate-200 pt-4">
+        {showFoodList && <div className="mt-6 border-t-2 border-slate-200 pt-4">
           <button
             type="button"
             onClick={() => setShowCityFood((v) => !v)}
@@ -255,7 +272,7 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
               />
             </div>
           )}
-        </div>
+        </div>}
       </>
     );
   };
@@ -312,6 +329,16 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
                   </div>
                 )}
               </div>
+              {section === "food" && (
+                <FoodMapControls
+                  key={activeDay.key}
+                  stops={dayStops.map((key, i) => ({ key, n: i + 1, title: itinerary.spots[key].title }))}
+                  value={appliedFoodFilter}
+                  onApply={(filter) => setFoodFilter({ dayKey: activeDay.key, ...filter })}
+                  showList={showFoodList}
+                  onToggleList={() => setShowFoodList((v) => !v)}
+                />
+              )}
               {showMap && !isWide && (
                 // Panning the map mustn't count as a swipe to the next day
                 <div

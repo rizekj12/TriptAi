@@ -5,6 +5,7 @@ import StopComments from "./StopComments";
 import { useLoadDayFood } from "../../hooks/useTrips";
 import { foodVoteKey } from "../../utils/collab";
 import { gmaps, formatDistance } from "../../utils/helpers";
+import { DEFAULT_FOOD_FILTER, filterDayFood } from "../../utils/foodMap";
 
 // The stops of a day that should have a food list: ones on the map
 const stopsWithFood = (day, spots) => (day?.markers || []).filter((k) => spots?.[k]?.coords);
@@ -14,7 +15,9 @@ const stopsWithFood = (day, spots) => (day?.markers || []).filter((k) => spots?.
 // by someone who may (`canLoad`: the organizer and editors; it spends an AI call), and saved on
 // the trip (itinerary_data.nearbyFood, server/dayFood.js) for everyone else.
 // `n`: the day's number; `city`: the day's city (for likes and comments).
-export default function DayFoodPanel({ tripId, day, n, city, spots, nearbyFood = {}, canLoad = false, collab }) {
+// `filter` ({ stop, maxKm }, utils/foodMap.js) narrows the list like the map. `showList: false`
+// hides the list (the Food map's "Hide list") but keeps loading and status messages.
+export default function DayFoodPanel({ tripId, day, n, city, spots, nearbyFood = {}, canLoad = false, collab, filter = DEFAULT_FOOD_FILTER, showList = true }) {
   const load = useLoadDayFood(tripId);
   const requested = useRef(new Set());
   const keys = (day?.markers || []).filter((k) => spots?.[k]);
@@ -65,8 +68,9 @@ export default function DayFoodPanel({ tripId, day, n, city, spots, nearbyFood =
         </div>
       )}
 
+      {showList && (
       <ol>
-        {keys.map((key, i) => {
+        {filterDayFood(keys, nearbyFood, filter).map(({ key, n: number, places }) => {
           const stop = spots[key];
           const list = nearbyFood[key]?.spots;
           // A stop waiting for its list isn't shown yet (the message above explains why)
@@ -75,7 +79,7 @@ export default function DayFoodPanel({ tripId, day, n, city, spots, nearbyFood =
             <li key={key} className="border-b border-slate-300 py-5 last:border-b-0">
               <h3 className="flex items-center gap-2.5 font-extrabold text-slate-900">
                 <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-orchid-700 text-xs font-extrabold text-white">
-                  {i + 1}
+                  {number}
                 </span>
                 <span className="min-w-0">
                   <span className="block text-xs font-bold uppercase tracking-wider text-slate-500">Near</span>
@@ -85,12 +89,14 @@ export default function DayFoodPanel({ tripId, day, n, city, spots, nearbyFood =
 
               {!stop.coords ? (
                 <p className="mt-2 pl-9 text-sm text-slate-500">This stop isn&rsquo;t on the map, so we can&rsquo;t tell what&rsquo;s nearby.</p>
-              ) : list?.length ? (
+              ) : places.length ? (
                 <ul className="mt-3 space-y-3 pl-9" aria-label={`Places to eat near ${stop.title}`}>
-                  {list.map((place) => (
+                  {places.map((place) => (
                     <FoodPlace key={`${key}-${place.name}`} place={place} city={city} tripId={tripId} collab={collab} />
                   ))}
                 </ul>
+              ) : list?.length ? (
+                <p className="mt-2 pl-9 text-sm text-slate-500">None this close. Try a longer distance.</p>
               ) : list ? (
                 <p className="mt-2 pl-9 text-sm text-slate-500">No places to eat found within a short walk.</p>
               ) : null}
@@ -98,6 +104,7 @@ export default function DayFoodPanel({ tripId, day, n, city, spots, nearbyFood =
           );
         })}
       </ol>
+      )}
     </div>
   );
 }
