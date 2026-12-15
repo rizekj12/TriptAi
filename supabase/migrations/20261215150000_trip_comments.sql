@@ -17,3 +17,7 @@ create index if not exists trip_comments_trip_id_idx on public.trip_comments (tr
 
 alter table public.trip_comments enable row level security;
 revoke all on table public.trip_comments from anon, authenticated;
+
+-- Like the other server-only tables (20261215145224_server_only_tables.sql)
+create policy "Server only: no browser access" on public.trip_comments
+  as restrictive for all to anon, authenticated using (false) with check (false);
