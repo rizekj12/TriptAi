@@ -9,7 +9,7 @@
 //     to those trips.
 //   * Their photos on other people's trips (those rows only lose the uploader otherwise).
 //   * The login itself, which cascades to the profile, travel documents, saved travelers,
-//     notifications, memberships of other trips (and the reservations made there), votes and
+//     notifications, memberships of other trips (and the reservations made there), votes, comments and
 //     usage logs. Suggestions they made stay on the trip without their account.
 //
 // Files go first: if anything fails the user can simply try again, and nothing is left

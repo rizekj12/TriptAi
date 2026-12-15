@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getCollab, voteOn, suggestStop, answerSuggestion, withdrawSuggestion, setCrewRole } from "../utils/aiService";
+import { getCollab, voteOn, addComment, deleteComment, suggestStop, answerSuggestion, withdrawSuggestion, setCrewRole } from "../utils/aiService";
 
 // Crew collaboration on a trip (issue #38): the viewer's role ("owner" | "editor" | "member"),
-// thumbs-up votes and pending suggested stops. Signed-in viewers only (not guests).
+// thumbs-up votes, comments and pending suggested stops. Signed-in viewers only (not guests).
 export function useCollab(tripId, { enabled = true } = {}) {
   return useQuery({
     queryKey: ["collab", tripId],
@@ -31,6 +31,43 @@ export function useVote(tripId) {
       return { before };
     },
     onError: (_err, _vote, context) => context?.before && qc.setQueryData(key, context.before),
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+  });
+}
+
+// mutate({ target: "stop" | "food", key, body }); adds the saved comment to the thread
+export function useAddComment(tripId) {
+  const qc = useQueryClient();
+  const key = ["collab", tripId];
+  return useMutation({
+    mutationFn: (comment) => addComment(tripId, comment),
+    onSuccess: (saved, { target, key: targetKey }) => {
+      qc.setQueryData(key, (before) => {
+        if (!before) return before;
+        const thread = before.comments?.[target]?.[targetKey] || [];
+        return { ...before, comments: { ...before.comments, [target]: { ...before.comments?.[target], [targetKey]: [...thread, saved] } } };
+      });
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+  });
+}
+
+// mutate({ target, key, id }). Disappears at once; comes back if deleting fails.
+export function useDeleteComment(tripId) {
+  const qc = useQueryClient();
+  const key = ["collab", tripId];
+  return useMutation({
+    mutationFn: ({ id }) => deleteComment(tripId, id),
+    onMutate: async ({ target, key: targetKey, id }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const before = qc.getQueryData(key);
+      if (before) {
+        const thread = (before.comments?.[target]?.[targetKey] || []).filter((c) => c.id !== id);
+        qc.setQueryData(key, { ...before, comments: { ...before.comments, [target]: { ...before.comments?.[target], [targetKey]: thread } } });
+      }
+      return { before };
+    },
+    onError: (_err, _vars, context) => context?.before && qc.setQueryData(key, context.before),
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
 }

@@ -144,9 +144,13 @@ export const editTripItinerary = (tripId, edit) => apiJson("POST", `${tripPath(t
 // The organizer makes a member an editor, or back: role "editor" | "member"
 export const setCrewRole = (tripId, memberId, role) =>
   apiJson("POST", `${tripPath(tripId)}/crew/${memberId}/role`, { role }, { auth: true });
-// { role, crewSize, votes: { stop: { key: [{ name, isYou }] }, food: {...} }, suggestions: [...] }
+// { role, crewSize, votes: { stop: { key: [{ name, isYou }] }, food: {...} },
+//   comments: { stop: { key: [{ id, name, isYou, body, createdAt, canDelete }] }, food: {...} }, suggestions: [...] }
 export const getCollab = (tripId) => apiJson("GET", `${tripPath(tripId)}/collab`, null, { auth: true });
 export const voteOn = (tripId, { target, key, up }) => apiJson("PUT", `${tripPath(tripId)}/votes`, { target, key, up }, { auth: true });
+export const addComment = (tripId, { target, key, body }) =>
+  apiJson("POST", `${tripPath(tripId)}/comments`, { target, key, body }, { auth: true });
+export const deleteComment = (tripId, id) => apiJson("DELETE", `${tripPath(tripId)}/comments/${id}`, null, { auth: true });
 export const suggestStop = (tripId, { dayKey, place, note }) =>
   apiJson("POST", `${tripPath(tripId)}/suggestions`, { dayKey, place, note }, { auth: true });
 // decision: "accept" (replies with the trip's new { days, spots }) | "decline"

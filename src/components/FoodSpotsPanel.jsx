@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, MapPin, Plus, RotateCcw, Utensils } from "lucide-react";
 import VoteButton from "./trip/VoteButton";
-import { foodVoteKey, hasCrew } from "../utils/collab";
+import { foodVoteKey } from "../utils/collab";
+import StopComments from "./trip/StopComments";
 import { useLoadFoodSpots } from "../hooks/useTrips";
 import { gmaps, distanceKm, formatDistance } from "../utils/helpers";
 import { theme } from "../utils/theme";
@@ -13,9 +14,8 @@ import { theme } from "../utils/theme";
 // traveler is staying, used for distances and a 🏨 pin.
 // readOnly (travel partners and guests): show saved spots only, never generate more,
 // since that runs on the trip owner's account
-// collab: useCollab's data; on a trip with a crew, everyone signed in can thumbs-up spots (issue #38)
+// collab: useCollab's data; everyone signed in on the trip can thumbs-up and comment on spots (issue #38)
 export default function FoodSpotsPanel({ tripId, cities, foodSpots, homebases, readOnly = false, collab }) {
-  const crew = hasCrew(collab) ? collab : null;
   const [city, setCity] = useState(cities[0]);
   const [closestFirst, setClosestFirst] = useState(false);
   const load = useLoadFoodSpots(tripId);
@@ -155,15 +155,23 @@ export default function FoodSpotsPanel({ tripId, cities, foodSpots, homebases, r
                   </p>
                 )}
                 {spot.description && <p className="mt-1.5 text-sm text-gray-700">{spot.description}</p>}
-                {crew && (
+                {collab && tripId && (
                   <div className="mt-2">
-                    <VoteButton
+                    <StopComments
                       tripId={tripId}
                       target="food"
-                      voteKey={foodVoteKey(city, spot.name)}
-                      voters={crew.votes?.food?.[foodVoteKey(city, spot.name)]}
+                      commentKey={foodVoteKey(city, spot.name)}
+                      comments={collab.comments?.food?.[foodVoteKey(city, spot.name)]}
                       title={spot.name}
-                    />
+                    >
+                      <VoteButton
+                        tripId={tripId}
+                        target="food"
+                        voteKey={foodVoteKey(city, spot.name)}
+                        voters={collab.votes?.food?.[foodVoteKey(city, spot.name)]}
+                        title={spot.name}
+                      />
+                    </StopComments>
                   </div>
                 )}
               </div>
