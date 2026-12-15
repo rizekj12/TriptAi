@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import AuthGate from "./components/AuthGate";
 import DashboardPage from "./pages/DashboardPage";
@@ -12,6 +12,9 @@ import NotificationsPage from "./pages/NotificationsPage";
 import GeneratingScreen from "./components/GeneratingScreen";
 import PrivacyPage from "./pages/PrivacyPage";
 
+// Development only; Vite drops this import from the live build
+const TripPreviewPage = import.meta.env.DEV ? lazy(() => import("./pages/TripPreviewPage")) : null;
+
 export default function App() {
   return (
     <Routes>
@@ -23,6 +26,9 @@ export default function App() {
       {/* Local development only (npm run dev): preview the "making your plan" screen without
           generating a trip. Not included in the live site. */}
       {import.meta.env.DEV && <Route path="/preview/generating" element={<GeneratingScreen />} />}
+      {import.meta.env.DEV && (
+        <Route path="/preview/trip" element={<Suspense fallback={null}><TripPreviewPage /></Suspense>} />
+      )}
 
       {/* Everything else needs an account */}
       <Route
