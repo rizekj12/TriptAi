@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { BedDouble, MapPin, PlayCircle, Ticket, CloudRain, Check, Pencil } from "lucide-react";
 import EditDay from "./EditDay";
 import VoteButton from "./VoteButton";
+import StopComments from "./StopComments";
 import DaySuggestions from "./DaySuggestions";
 import { useEditItinerary } from "../../hooks/useTrips";
 import { hasCrew } from "../../utils/collab";
@@ -13,8 +14,8 @@ const section = "border-b border-slate-300 py-5 first:pt-0 last:border-b-0";
 // and where the travelers sleep that night. The organizer (`canEdit`, with `tripId`) can tick
 // stops off during the trip by tapping their number, and edit the day (issue #37); everyone
 // sees what's been ticked off. `days` (describeDays) and `country` are for editing.
-// `collab` (useCollab's data, signed-in viewers on a trip with a crew; issue #38) adds thumbs
-// up on each stop and the day's suggested stops. Editors get `canEdit` too.
+// `collab` (useCollab's data, signed-in viewers; issue #38) adds a thumbs up and comments on
+// each stop, and on a trip with a crew, the day's suggested stops. Editors get `canEdit` too.
 export default function DayDetails({ day, spots, canEdit = false, tripId, days = [], country, collab }) {
   const [editing, setEditing] = useState(false);
   const crew = hasCrew(collab) ? collab : null;
@@ -105,9 +106,11 @@ export default function DayDetails({ day, spots, canEdit = false, tripId, days =
                         </a>
                       )}
                     </div>
-                    {crew && (
+                    {collab && tripId && (
                       <div className="mt-1.5">
-                        <VoteButton tripId={tripId} target="stop" voteKey={key} voters={crew.votes?.stop?.[key]} title={spot.title} />
+                        <StopComments tripId={tripId} target="stop" commentKey={key} comments={collab.comments?.stop?.[key]} title={spot.title}>
+                          <VoteButton tripId={tripId} target="stop" voteKey={key} voters={collab.votes?.stop?.[key]} title={spot.title} />
+                        </StopComments>
                       </div>
                     )}
                   </div>

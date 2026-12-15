@@ -7,7 +7,7 @@ import { db } from "./test/fakeSupabase.js";
 import { OWNER, MEMBER, USERS, TOKENS, TRIP_ID, auth, readyTrip, members, leaksSecrets } from "./test/fixtures.js";
 
 vi.mock("@supabase/supabase-js", async () => (await import("./test/fakeSupabase.js")).supabaseModule);
-const { registerCollaborationRoutes, MAX_PENDING_SUGGESTIONS_PER_PERSON } = await import("./collaboration.js");
+const { registerCollaborationRoutes, MAX_PENDING_SUGGESTIONS_PER_PERSON, MAX_COMMENT } = await import("./collaboration.js");
 
 const notifier = { notify: vi.fn() };
 const app = express();
@@ -25,7 +25,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
   db.reset(
-    { trips: [readyTrip()], trip_members: members(), trip_votes: [], trip_suggestions: [] },
+    { trips: [readyTrip()], trip_members: members(), trip_votes: [], trip_comments: [], trip_suggestions: [] },
     { users: USERS, tokens: TOKENS }
   );
 });
@@ -171,5 +171,58 @@ describe("suggestions", () => {
       db.rows("trip_suggestions").push({ id: `s${i}`, trip_id: TRIP_ID, suggested_by: MEMBER.id, status: "pending" });
     }
     expect((await suggest("token-member", { dayKey: "d1", place })).status).toBe(429);
+  });
+});
+
+describe("comments", () => {
+  const post = (token, body) => request(app).post(`${base}/comments`).set(auth(token)).send(body);
+  const remove = (token, id) => request(app).delete(`${base}/comments/${id}`).set(auth(token));
+  const collab = (token) => request(app).get(`${base}/collab`).set(auth(token));
+
+  test("the organizer and the crew comment on a stop, and everyone sees the thread in order", async () => {
+    const first = await post("token-owner", { target: "stop", key: "s1", body: "  Book a table ahead  " });
+    expect(first.status).toBe(201);
+    expect(first.body).toMatchObject({ body: "Book a table ahead", isYou: true, canDelete: true });
+    expect((await post("token-member", { target: "stop", key: "s1", body: "On it!" })).status).toBe(201);
+
+    const thread = (await collab("token-member")).body.comments.stop.s1;
+    expect(thread.map((c) => [c.body, c.isYou, c.canDelete])).toEqual([
+      ["Book a table ahead", false, false],
+      ["On it!", true, true],
+    ]);
+    expect(thread[0].name).toBe("Olivia Owner");
+  });
+
+  test("strangers and pending members can't comment or read comments", async () => {
+    expect((await post("token-stranger", { target: "stop", key: "s1", body: "hi" })).status).toBe(404);
+    expect((await post("token-pending", { target: "stop", key: "s1", body: "hi" })).status).toBe(404);
+    expect((await collab("token-stranger")).status).toBe(404);
+    expect(db.rows("trip_comments")).toEqual([]);
+  });
+
+  test("rejects empty, overlong and malformed comments", async () => {
+    expect((await post("token-member", { target: "stop", key: "s1", body: "   " })).status).toBe(400);
+    expect((await post("token-member", { target: "stop", key: "s1", body: "x".repeat(MAX_COMMENT + 1) })).status).toBe(400);
+    expect((await post("token-member", { target: "hotel", key: "s1", body: "hi" })).status).toBe(400);
+    expect((await post("token-member", { target: "stop", key: "", body: "hi" })).status).toBe(400);
+    expect(db.rows("trip_comments")).toEqual([]);
+  });
+
+  test("the author can delete their comment, the organizer any, and other members none", async () => {
+    const ownerComment = (await post("token-owner", { target: "stop", key: "s1", body: "Mine" })).body.id;
+    const memberComment = (await post("token-member", { target: "stop", key: "s1", body: "Theirs" })).body.id;
+
+    expect((await remove("token-member", ownerComment)).status).toBe(403);
+    expect((await remove("token-member", memberComment)).status).toBe(200);
+    const again = (await post("token-member", { target: "stop", key: "s1", body: "Again" })).body.id;
+    expect((await remove("token-owner", again)).status).toBe(200);
+    expect(db.rows("trip_comments").map((c) => c.body)).toEqual(["Mine"]);
+    expect((await remove("token-stranger", ownerComment)).status).toBe(404);
+  });
+
+  test("comments from someone who left the trip aren't shown", async () => {
+    await post("token-member", { target: "stop", key: "s1", body: "Bye" });
+    memberRow().status = "removed";
+    expect((await collab("token-owner")).body.comments.stop).toEqual({});
   });
 });
