@@ -27,7 +27,7 @@ const goldButton =
   "inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#ff9f16] px-6 text-[15px] font-bold text-[#1f3a40] shadow-sm transition hover:bg-[#ffb04a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b4142]";
 export default function LandingPage() {
   return (
-    <div className="min-h-screen overflow-x-clip bg-white text-[#2b4142]">
+    <div className="landing min-h-screen overflow-x-clip bg-white text-[#2b4142]">
       <Hero />
       <Previews />
       <Features />
