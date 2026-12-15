@@ -23,6 +23,7 @@ import { todayIso } from "../utils/calendar";
 import { placeName, useHomeCountry } from "../utils/tripName";
 import FeedbackDialog from "../components/FeedbackDialog";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { useHideOnScroll } from "../hooks/useHideOnScroll";
 
 const toMarker = (it, idx) =>
   it && it.coords
@@ -148,13 +149,19 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
     );
   const openSection = (id) => setParams({ section: id === "days" ? null : id });
   const dayTop = useRef(null);
+  const stickyBar = useRef(null);
   const selectDay = (i) => {
     if (i < 0 || i >= days.length) return;
     // Always in the URL, even day 1: without it the page would go back to today
     setParams({ day: String(i + 1) });
-    // If the day's title is above the viewport, bring the new day back into view.
-    if (dayTop.current && dayTop.current.getBoundingClientRect().top < 0) {
-      dayTop.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    // If the day's title is hidden under the sticky tabs and days (or above the screen), bring
+    // the new day back into view just below them. The bar's own height and sticky offset are
+    // used, since on phones it may be slid away at this moment.
+    const bar = stickyBar.current;
+    if (dayTop.current && bar) {
+      const barBottom = (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight;
+      const top = dayTop.current.getBoundingClientRect().top;
+      if (top < barBottom) window.scrollBy({ top: top - barBottom - 8, behavior: "smooth" });
     }
   };
   const swipe = useSwipe({ onLeft: () => selectDay(dayIndex + 1), onRight: () => selectDay(dayIndex - 1) });
@@ -217,6 +224,8 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
   const showMap = section !== "photos" && section !== "crew";
   // Phones: the map sits above the plan, under the tabs and days. Wider screens: beside it.
   const isWide = useMediaQuery("(min-width: 768px)");
+  // Phones: the tabs and days slide away while scrolling down and come back on scrolling up
+  const barHidden = useHideOnScroll(!isWide);
   const map = (heightClass) => <DayMap items={mapItems} edgeToEdge heightClass={heightClass} />;
 
   return (
@@ -251,10 +260,16 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
               className={`glass-strong px-4 pb-8 sm:px-6 md:px-8 xl:px-6 2xl:px-8 ${showMap ? "md:col-span-2 xl:col-span-1" : "md:col-span-5 xl:col-span-2"}`}
               {...(section === "days" ? swipe : {})}
             >
-              <div className="sticky top-[70px] z-30 -mx-4 bg-white/95 px-4 pb-3 pt-4 backdrop-blur sm:top-[84px] sm:-mx-6 sm:px-6 md:top-[98px] md:-mx-8 md:px-8 xl:-mx-6 xl:px-6 2xl:-mx-8 2xl:px-8">
+              <div
+                ref={stickyBar}
+                data-hidden={barHidden || undefined}
+                className={`sticky top-[70px] z-30 -mx-4 bg-white/95 px-4 pb-3 pt-2 backdrop-blur sm:pt-4 transition-transform duration-200 ${
+                  barHidden ? "pointer-events-none -translate-y-full" : ""
+                } sm:top-[84px] sm:-mx-6 sm:px-6 md:top-[98px] md:-mx-8 md:px-8 xl:-mx-6 xl:px-6 2xl:-mx-8 2xl:px-8`}
+              >
                 <TripSectionTabs sections={sections} section={section} onSection={openSection} />
                 {section !== "photos" && section !== "crew" && (
-                  <div className="mt-4">
+                  <div className="mt-3 sm:mt-4">
                     <DayStrip days={days} index={dayIndex} onSelect={selectDay} />
                   </div>
                 )}
@@ -264,7 +279,8 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
                 <div
                   aria-label={section === "days" ? "Day map" : "Trip map"}
                   role="region"
-                  className="-mx-4 mb-4 sm:-mx-6"
+                  // isolate: Leaflet layers its panes at z-index 400+; keep them under the sticky bar
+                  className="relative isolate z-0 -mx-4 mb-4 sm:-mx-6"
                   onTouchStart={(e) => e.stopPropagation()}
                   onTouchEnd={(e) => e.stopPropagation()}
                 >
@@ -273,7 +289,7 @@ export function TripView({ tripId, itinerary, formData, foodSpots, homebases, vi
               )}
               {section === "days" ? (
                 <>
-                  <div ref={dayTop} className="scroll-mt-4 px-1 pb-3">
+                  <div ref={dayTop} className="px-1 pb-3">
                     <p className="text-xs font-extrabold uppercase tracking-wider text-brand-700 sm:text-[13px]">
                       Day {meta.n} of {days.length}
                       {meta.longDate && ` · ${meta.longDate}`}

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Download, Loader2 } from "lucide-react";
 import Logo from "../Logo";
@@ -82,15 +82,25 @@ export default function TripHeader({ tripId, formData, days, viewer, crew, pdf }
   );
 }
 
+// One row on phones that scrolls sideways (wrapping took two rows of a small screen), with
+// the open tab scrolled into view; wraps on wider screens.
 export function TripSectionTabs({ sections, section, onSection }) {
+  const active = useRef(null);
+  useEffect(() => {
+    active.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [section]);
   return (
-    <nav aria-label="Trip sections" className="flex flex-wrap gap-1 border-b border-slate-300">
+    <nav
+      aria-label="Trip sections"
+      className="flex gap-1 overflow-x-auto border-b border-slate-300 [scrollbar-width:none] md:flex-wrap md:overflow-visible [&::-webkit-scrollbar]:hidden"
+    >
       {sections.map((s) => (
         <button
           key={s.id}
+          ref={section === s.id ? active : undefined}
           onClick={() => onSection(s.id)}
           aria-current={section === s.id ? "page" : undefined}
-          className={`min-h-[44px] whitespace-nowrap border-b-[3px] px-3 text-[15px] font-bold transition sm:px-4 xl:px-3 2xl:px-4 ${
+          className={`min-h-[44px] flex-none whitespace-nowrap border-b-[3px] px-3 text-[15px] font-bold transition sm:px-4 xl:px-3 2xl:px-4 ${
             section === s.id ? "border-coral-500 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-900"
           }`}
         >
