@@ -112,7 +112,7 @@ export default function DashboardPage() {
         <FirstTripHero name={name} />
       ) : (
         <div className="grid grid-cols-1 px-4 py-7 sm:px-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <p className="border-b-2 border-brand-100 pb-5 font-logo text-2xl font-extrabold tracking-normal [font-synthesis:none] lg:col-span-2">
+          <p className="border-b-2 border-brand-100 pb-5 font-serif text-2xl font-extrabold tracking-normal lg:col-span-2">
             Welcome back{name ? `, ${name}` : ""}
           </p>
 

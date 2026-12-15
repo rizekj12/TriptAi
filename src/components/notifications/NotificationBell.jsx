@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { Bell, Loader2 } from "lucide-react";
 import NotificationItem from "./NotificationItem";
-import NavSquiggle from "../NavSquiggle";
 import { useNotifications, useMarkNotificationsRead } from "../../hooks/useNotifications";
 import { useClickOutside } from "../../hooks/useClickOutside";
 
@@ -21,7 +20,7 @@ export default function NotificationBell({ tone = "dark" }) {
   const preview = all.slice(0, PREVIEW_COUNT);
   const buttonClass =
     tone === "quiz"
-      ? "group relative flex h-10 w-10 items-center justify-center text-[#2b4142] transition hover:text-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+      ? "nav-btn relative flex h-10 w-10 items-center justify-center text-[#2b4142] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
       : "relative flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-800 ring-1 ring-slate-200 transition hover:bg-slate-200";
 
   // Opening the list counts as seeing it, except open join requests, which stay unread
@@ -44,7 +43,6 @@ export default function NotificationBell({ tone = "dark" }) {
         aria-expanded={open}
       >
         <Bell size={18} />
-        {tone === "quiz" && <NavSquiggle />}
         {unread.length > 0 && (
           <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-coral-600 px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white">
             {unread.length > 9 ? "9+" : unread.length}

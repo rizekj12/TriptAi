@@ -5,7 +5,6 @@ import Logo from "./Logo";
 import HomeCountryMenu from "./HomeCountryMenu";
 import ProfileMenu from "./ProfileMenu";
 import NotificationBell from "./notifications/NotificationBell";
-import NavSquiggle from "./NavSquiggle";
 
 // Near-white clouds like the sign-in screen's, drawn with the cloud artwork as a mask
 const cloudStyle = {
@@ -54,13 +53,12 @@ export default function AppHeader({ sticky = false, quizStyle = false }) {
             to="/calendar"
             className={`group relative hidden items-center gap-2 px-3 py-2 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 sm:inline-flex ${
               quizStyle
-                ? "text-[#2b4142] hover:text-brand-700"
+                ? "nav-btn text-[#2b4142]"
                 : "rounded-xl bg-slate-100 text-slate-800 ring-1 ring-slate-200 hover:bg-slate-200"
             }`}
           >
             <CalendarDays size={16} />
             Calendar
-            {quizStyle && <NavSquiggle />}
           </Link>
           <div className="hidden sm:block">
             <NotificationBell tone={quizStyle ? "quiz" : "dark"} />

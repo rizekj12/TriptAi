@@ -6,9 +6,11 @@ html, body, #root { height: 100%; }
 body { background-color: #cdeae8; }
 
 @layer base {
-  /* Headers and titles use the logo font, Hobo Std (font-logo; falls back to Nunito where it
-     isn't available). Hobo has one weight, so don't let font-bold/extrabold fake a heavier one. */
-  h1, h2, h3 { @apply font-logo; font-synthesis: none; letter-spacing: normal; }
+  /* Headers and titles use the serif, Fraunces (font-serif), bold unless a heading sets its own weight.
+     Only the landing page (.landing) sets its headings in the logo font, Hobo Std; Hobo has one
+     weight, so there font-bold/extrabold mustn't fake a heavier one. */
+  h1, h2, h3 { @apply font-serif font-bold; letter-spacing: normal; }
+  :where(.landing) :is(h1, h2, h3) { @apply font-logo; font-weight: normal; font-synthesis: none; }
   /* Titles are the palette's dark teal-green, not black. Headings on dark surfaces (anything that
      sets white text, like the sign-in card or the slate stat panels) keep the white. */
   h1, h2, h3 { color: theme("colors.ink.800"); }
@@ -21,6 +23,12 @@ body { background-color: #cdeae8; }
      light text; these surfaces switch back to dark text. */
   .glass { @apply bg-white/[0.78] text-slate-900 backdrop-blur-xl backdrop-saturate-150 ring-1 ring-inset ring-white/60; }
   .glass-strong { @apply bg-white/[0.88] text-slate-900 backdrop-blur-xl backdrop-saturate-150 ring-1 ring-inset ring-white/70; }
+  /* Top-nav buttons on the sky header (calendar, country, alerts, profile): on hover or keyboard
+     focus they get a soft dark-teal fill and turn bolder. The text is thickened with a stroke and
+     the icons with a heavier line, so the buttons don't change width and nudge their neighbours. */
+  .nav-btn { @apply rounded-xl; }
+  .nav-btn:hover, .nav-btn:focus-visible { background-color: rgb(43 65 66 / 0.1); -webkit-text-stroke: 0.45px currentColor; }
+  .nav-btn:hover svg, .nav-btn:focus-visible svg { stroke-width: 2.6; }
 }
 /* Countdown labels on the next-trip photo: "hrs / min / sec" when the photo is narrow,
    "hours / minutes / seconds" once it is 640px or wider (a container query on the photo). */

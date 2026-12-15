@@ -4,7 +4,6 @@ import { LogOut, User, ChevronDown, MessageSquareHeart } from "lucide-react";
 import { supabase } from "../utils/supabase";
 import { useAuth } from "../context/AuthContext";
 import { useClickOutside } from "../hooks/useClickOutside";
-import NavSquiggle from "./NavSquiggle";
 import FeedbackDialog from "./FeedbackDialog";
 
 // "Joshua Rizek" -> "Joshua R."; Google accounts use `name`; falls back to the email's username
@@ -33,7 +32,7 @@ export default function ProfileMenu({ tone = "dark" }) {
         onClick={() => setOpen(o => !o)}
         className={
           quizStyle
-            ? "group relative flex items-center gap-2 px-2 py-1 text-[#2b4142] transition hover:text-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+            ? "nav-btn group relative flex items-center gap-2 py-1 pl-1 pr-3 text-[#2b4142] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
             : "flex items-center gap-2 group"
         }
         aria-label="Profile menu"
@@ -58,9 +57,8 @@ export default function ProfileMenu({ tone = "dark" }) {
         )}
         <ChevronDown
           size={14}
-          className={`transition ${quizStyle ? "text-[#2b4142]/80 group-hover:text-brand-700" : "text-slate-400 group-hover:text-slate-700"}`}
+          className={`transition ${quizStyle ? "text-[#2b4142]/80 group-hover:text-[#2b4142]" : "text-slate-400 group-hover:text-slate-700"}`}
         />
-        {quizStyle && <NavSquiggle />}
       </button>
 
       {open && (
