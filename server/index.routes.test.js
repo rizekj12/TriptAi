@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => {
     pdfTrips: [],
     regenerateDay: async () => ({ title: "New day", notes: ["Tip"], rainyDayBackup: null, markers: ["new_spot"], spots: { new_spot: { title: "New spot", coords: [1, 2] } } }),
     searchPlaces: async () => [{ title: "Place", address: "Somewhere", coords: [1, 2] }],
+    foodPlaceDetails: async () => null,
   };
 });
 
@@ -28,6 +29,7 @@ vi.mock("./geoapify.js", () => ({
   locateHomebase: async () => null,
   homebasesForTrip: async () => ({}),
   searchPlaces: (...args) => mocks.searchPlaces(...args),
+  foodPlaceDetails: (...args) => mocks.foodPlaceDetails(...args),
 }));
 vi.mock("./regenerateDay.js", () => ({ MAX_NOTE: 300, regenerateDay: (...args) => mocks.regenerateDay(...args) }));
 vi.mock("./pdf.js", () => ({
@@ -253,5 +255,25 @@ describe("GET /api/places/search (issue #37)", () => {
   test("needs an account, and ignores one-letter searches", async () => {
     expect((await request(app).get("/api/places/search?q=fushimi")).status).toBe(401);
     expect((await request(app).get("/api/places/search?q=f").set(auth("token-owner"))).body).toEqual({ places: [] });
+  });
+});
+
+describe("GET /api/places/food-details (issue #158)", () => {
+  test("signed-in travelers get a place's details, looked up once per place", async () => {
+    const calls = [];
+    mocks.foodPlaceDetails = async (...a) => (calls.push(a), { hours: "Mo-Su 11:00-22:00", website: null, phone: null, diet: [], features: [] });
+    const path = "/api/places/food-details?name=Tsushima&lat=35.7116&lon=139.7972";
+    const res = await request(app).get(path).set(auth("token-owner"));
+    expect(res.body).toEqual({ details: { hours: "Mo-Su 11:00-22:00", website: null, phone: null, diet: [], features: [] } });
+    expect(calls).toEqual([[{ name: "Tsushima", coords: [35.7116, 139.7972] }, "test-geoapify"]]);
+    expect((await request(app).get(path).set(auth("token-member"))).body.details.hours).toBe("Mo-Su 11:00-22:00");
+    expect(calls).toHaveLength(1);
+  });
+
+  test("needs an account, a name and real coordinates", async () => {
+    expect((await request(app).get("/api/places/food-details?name=A&lat=1&lon=2")).status).toBe(401);
+    expect((await request(app).get("/api/places/food-details?lat=1&lon=2").set(auth("token-owner"))).status).toBe(400);
+    expect((await request(app).get("/api/places/food-details?name=A&lat=x&lon=2").set(auth("token-owner"))).status).toBe(400);
+    expect((await request(app).get("/api/places/food-details?name=A&lat=91&lon=2").set(auth("token-owner"))).status).toBe(400);
   });
 });
