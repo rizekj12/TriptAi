@@ -240,6 +240,8 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
     const [turnsLeft, setTurnsLeft] = useState(null);
     // Where the log was at the last typed message: what's after it goes along with the next one
     const sentUpTo = useRef(0);
+    // A message to send to the AI for them, from a question's answer (e.g. asking for hotel ideas)
+    const [pendingAsk, setPendingAsk] = useState(null);
     // Waiting for a comment on a pick (the latest one only)
     const [commenting, setCommenting] = useState(false);
     const commentId = useRef(0);
@@ -298,6 +300,9 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
         skipPref: (key) => setFormData((prev) => ({ ...prev, preferences: { ...prev.preferences, [key]: { ...prev.preferences[key], noPreference: true } } })),
         forget: (predicate) => setAnswered((prev) => new Set([...prev].filter((k) => !predicate(k)))),
         setHelpChoosing,
+        canChat: blocked !== 'limit',
+        ask: (text) => setPendingAsk(text),
+        note: (text) => setLog((prev) => [...prev, { type: 'note', text }]),
         // A short AI comment on the country or city just picked, before the next question. Skipped
         // when it takes too long or fails: it's only a nicety.
         comment: (pick) => {
@@ -345,12 +350,13 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
         setBlocked((b) => (b === 'paused' ? null : b));
     };
 
-    // The traveler typed a message: the AI answers it and fills in what it understood
-    const sendMessage = async (raw) => {
+    // The traveler typed a message: the AI answers it and fills in what it understood.
+    // `fromAnswer`: sent for them after an answer (no question was being asked)
+    const sendMessage = async (raw, { fromAnswer = false } = {}) => {
         const text = raw.trim().slice(0, MAX_CHAT_TEXT);
-        if (!text || sending || blocked) return;
-        const askedKey = current.key;
-        const asked = showQuestion ? (onReview ? reviewText : current.bot(formData, needs, chat)) : null;
+        if (!text || sending || blocked === 'limit' || (blocked && !fromAnswer)) return;
+        const askedKey = fromAnswer ? null : current.key;
+        const asked = showQuestion && !fromAnswer ? (onReview ? reviewText : current.bot(formData, needs, chat)) : null;
         const recent = [...toRecent(log.slice(sentUpTo.current)), ...(asked ? [{ role: 'assistant', text: asked }] : [])];
         const sent = [...(asked ? [{ type: 'note', text: asked }] : []), { type: 'typed', text }];
         const logBefore = log.length;
@@ -399,6 +405,15 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
             setSending(false);
         }
     };
+
+    // Sends a message asked for by an answer, once the answer is in
+    const sendRef = useRef(null);
+    sendRef.current = sendMessage;
+    useEffect(() => {
+        if (!pendingAsk) return;
+        setPendingAsk(null);
+        sendRef.current(pendingAsk, { fromAnswer: true });
+    }, [pendingAsk]);
 
     // Ask a whole group of questions again (from the review's Edit, or tapping an answer)
     const editGroup = (group) => {

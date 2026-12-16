@@ -73,6 +73,7 @@ describe("TripQuestionnaire chat", () => {
     // Where they're staying comes right after the city's dates
     expect(screen.getByText(/Where are you staying in Tokyo/)).toBeInTheDocument();
     tap("Not booked yet");
+    tap("No thanks"); // hotel suggestions
     tap("No, that's all");
     expect(screen.getByText(/flights booked/)).toBeInTheDocument();
     tap("Not yet");
@@ -115,6 +116,7 @@ describe("TripQuestionnaire chat", () => {
     const onComplete = setup();
     startTrip(/in a hurry/);
     tap("Not booked yet");
+    tap("No thanks"); // hotel suggestions
     tap("Add another city");
     expect(screen.getByText("Which city is next?")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("City name"), { target: { value: "Kyoto" } });
@@ -124,6 +126,7 @@ describe("TripQuestionnaire chat", () => {
     tap("Send");
     expect(screen.getByText(/Where are you staying in Kyoto/)).toBeInTheDocument();
     tap("Not booked yet");
+    tap("No thanks"); // hotel suggestions
     tap("No, that's all");
     tap("Not yet");
     pickStyle("Flexible", "Balanced");
@@ -183,6 +186,7 @@ describe("TripQuestionnaire chat", () => {
     const onComplete = setup();
     startTrip(/in a hurry/);
     tap("Not booked yet");
+    tap("No thanks"); // hotel suggestions
     tap("No, that's all");
     tap("Not yet");
     pickStyle("Flexible", "Balanced");
@@ -296,6 +300,7 @@ describe("TripQuestionnaire typing to the AI", () => {
     // Country, Tokyo and its dates are in: next is where they're staying there
     expect(screen.getByText(/Where are you staying in Tokyo/)).toBeInTheDocument();
     tap("Not booked yet");
+    tap("No thanks"); // hotel suggestions
     tap("No, that's all");
     // A detailed plan (typing counts as one): its travel-day details come next
     expect(screen.getByText(/details about your travel days/)).toBeInTheDocument();
@@ -356,6 +361,57 @@ describe("TripQuestionnaire typing to the AI", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("couldn't answer just now");
     await waitFor(() => expect(screen.getByLabelText("Message your trip planner")).toHaveValue("Japan please"));
     expect(screen.queryByText("Japan please", { selector: "div" })).not.toBeInTheDocument();
+  });
+
+  test("not booked yet: hotel suggestions for the area and price range they pick", async () => {
+    const idea = { name: "Hotel Gracery Shinjuku", city: "Tokyo", address: "1-19-1 Kabukicho, Tokyo", coords: [35.69, 139.7], website: null, mapsUrl: "https://maps", infoUrl: "https://info" };
+    sendIntakeTurn.mockResolvedValueOnce(reply({ reply: "Here are a few lively picks:", hotelIdeas: [idea] }));
+    const onComplete = setup();
+    startTrip(/in a hurry/);
+    tap("Not booked yet");
+    expect(screen.getByText("OK! Do you need some hotel suggestions for Tokyo?")).toBeInTheDocument();
+    tap("Yes, suggest some");
+    expect(screen.getByText("Great! What kind of hotel are you after in Tokyo?")).toBeInTheDocument();
+    tap("Near nightlife");
+    tap("Mid-range");
+    tap("Done");
+
+    // Sent to the AI for them
+    expect(await screen.findByText("Here are a few lively picks:")).toBeInTheDocument();
+    expect(screen.getByText("Can you suggest a few mid-range hotels in Tokyo, near the nightlife?")).toBeInTheDocument();
+    const [, body] = sendIntakeTurn.mock.calls[0];
+    expect(body.text).toBe("Can you suggest a few mid-range hotels in Tokyo, near the nightlife?");
+    expect(body.recent).toEqual(expect.arrayContaining([{ role: "assistant", text: "OK! Do you need some hotel suggestions for Tokyo?" }, { role: "user", text: "Mid-range · Near nightlife" }]));
+
+    // The next question still comes after the ideas
+    expect(screen.getByText("Are you visiting any other cities on this trip?")).toBeInTheDocument();
+    tap("Choose Hotel Gracery Shinjuku");
+    tap("No, that's all");
+    tap("Not yet");
+    pickStyle("Flexible", "Balanced");
+    generate();
+    expect(onComplete.mock.calls[0][0].cities[0]).toMatchObject({ homebaseType: "hotel", hotel: { name: "Hotel Gracery Shinjuku" } });
+  });
+
+  test("hotel suggestions for a detailed plan answer the lodging questions too", async () => {
+    sendIntakeTurn.mockResolvedValue(reply({ reply: "Ideas:", hotelIdeas: [] }));
+    const onComplete = setup();
+    startTrip(/I know where/);
+    tap("Not booked yet");
+    tap("Yes, suggest some");
+    tap("Quiet, outside the center");
+    tap("Budget 💸");
+    tap("Done");
+    expect(await screen.findByText("Ideas:")).toBeInTheDocument();
+    expect(sendIntakeTurn.mock.calls[0][1].text).toBe("Can you suggest a few budget hotels in Tokyo, in a quiet area outside the center?");
+    tap("No, that's all");
+    tap("Skip these"); // travel days
+    tap("Not yet");
+    tap("Skip these"); // who's going
+    tap("No preference"); // budget
+    // No lodging question: straight to splurge or save
+    expect(screen.getByText("Anything you want to splurge or save on?")).toBeInTheDocument();
+    expect(onComplete).not.toHaveBeenCalled();
   });
 
   test("a hotel named in the chat skips the hotel questions", async () => {

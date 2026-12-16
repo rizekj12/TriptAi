@@ -23,7 +23,8 @@ import { allStaysBooked } from '../../../shared/stays.js';
 // bot(f, needs, chat): chat is { helpChoosing (they tapped "Help me choose"), afterAi (the AI
 // just replied, so skip the small talk) }
 // ctx: { f (form data), update, patchCity, setPref, skipPref, answer(text), forget(predicate), needs, setHelpChoosing,
-//        comment({ kind, pick, country, after }) (an AI comment on a picked country or city) }
+//        comment({ kind, pick, country, after }) (an AI comment on a picked country or city),
+//        ask(text) (sends `text` to the AI trip planner for them), canChat, note(text) }
 
 export const GROUP_TITLES = {
     where: 'Where & when',
@@ -53,11 +54,17 @@ const has = (f, ...keys) => keys.every((key) => ans(f, key) != null);
 const label = (list, id) => list.find(([k]) => k === id)?.[1] ?? id;
 const fmtDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const indexOf = (key) => Number(key.match(/-(\d+)$/)?.[1]);
-export const perCity = /^(city-name|city-dates|more-cities|stay|hotel|address)-\d+$/;
+export const perCity = /^(city-name|city-dates|more-cities|stay|hotel|address|hotel-help|hotel-prefs)-\d+$/;
 
 const YES_NO = [['yes', 'Yes'], ['no', 'No']];
 // What the budget questions offer: lodging only while somewhere isn't booked yet
 const budgetParts = (f) => (allStaysBooked(f.cities) ? BUDGET_PARTS.filter(([id]) => id !== 'lodging') : BUDGET_PARTS);
+// Hotel suggestions for a stay that isn't booked yet: where in the city, and the price range
+const HOTEL_AREAS = [['central', 'The center, near the sights'], ['quiet', 'Quiet, outside the center'], ['nightlife', 'Near nightlife']];
+const HOTEL_PRICES = [['budget', 'Budget 💸'], ['mid', 'Mid-range'], ['luxury', 'Luxury ✨']];
+const HOTEL_AREA_ASK = { central: 'in the center, near the main sights', quiet: 'in a quiet area outside the center', nightlife: 'near the nightlife' };
+const HOTEL_PRICE_ASK = { budget: 'budget', mid: 'mid-range', luxury: 'luxury' };
+const HOTEL_PRICE_ANSWER = { budget: 'Budget', mid: 'Mid-range', luxury: 'Luxury' };
 const STAY_OPTIONS = [['hotel', 'A hotel'], ['rental', 'An Airbnb or rental'], ['friends', 'Friends or family'], ['skip', 'Not booked yet']];
 
 // A 1–5 scale as three taps: one end, in between, the other end
@@ -141,7 +148,7 @@ export function buildQuestions(f) {
                     if (country !== ctx.f.country) {
                         // New destination: its cities and stays need asking again
                         ctx.update({ country, cities: ctx.f.cities.map((c) => ({ ...c, name: '', homebaseType: null, customKind: null, hotel: { name: '', address: '' }, customAddress: '', hotelAddressStatus: 'idle', customAddressStatus: 'idle' })) });
-                        ctx.forget((k) => /^(city-name|stay|hotel|address)-\d+$/.test(k));
+                        ctx.forget((k) => /^(city-name|stay|hotel|address|hotel-help|hotel-prefs)-\d+$/.test(k));
                     }
                     ctx.answer(country);
                     ctx.comment({ kind: 'country', pick: country, country });
@@ -197,10 +204,11 @@ export function buildQuestions(f) {
                         ctx.patchCity(i, {
                             homebaseType: custom ? 'custom' : id,
                             customKind: custom ? id : null,
+                            wantsHotelIdeas: null,
                             ...(id !== 'hotel' ? { hotel: { name: '', address: '', coords: null, confirmationCode: '' }, hotelAddressStatus: 'idle', hotelAddressSkipped: false } : {}),
                             ...(!custom ? { customAddress: '', customAddressStatus: 'idle' } : {}),
                         });
-                        ctx.forget((k) => k === `hotel-${i}` || k === `address-${i}`);
+                        ctx.forget((k) => [`hotel-${i}`, `address-${i}`, `hotel-help-${i}`, `hotel-prefs-${i}`].includes(k));
                         ctx.answer(text);
                     }}
                 />
@@ -242,6 +250,49 @@ export function buildQuestions(f) {
                     onSend={(patch) => { ctx.patchCity(i, patch); ctx.answer(patch.customAddress); }}
                     onSkip={() => { ctx.patchCity(i, { customAddress: '', customAddressStatus: 'idle', customCoords: null }); ctx.answer('Skip the address'); }}
                     skipLabel="Skip"
+                />
+            ),
+        });
+        // Not booked yet: hotel ideas from the AI trip planner, if they'd like some
+        add({
+            key: `hotel-help-${i}`,
+            group: 'stay',
+            when: () => city.homebaseType === 'skip',
+            bot: () => `OK! Do you need some hotel suggestions for ${city.name}?`,
+            render: (ctx) => (
+                <Choices
+                    label="Hotel suggestions"
+                    options={[['yes', 'Yes, suggest some'], ['no', 'No thanks']]}
+                    onPick={(id, text) => {
+                        if (id === 'yes' && !ctx.canChat) {
+                            ctx.answer(text);
+                            ctx.note("Hotel suggestions aren't available right now, so I'll ask what you're looking for later on. You can also search for hotels when you book.");
+                            return;
+                        }
+                        ctx.patchCity(i, { wantsHotelIdeas: id === 'yes' });
+                        ctx.answer(text);
+                    }}
+                />
+            ),
+        });
+        add({
+            key: `hotel-prefs-${i}`,
+            group: 'stay',
+            when: () => city.homebaseType === 'skip' && city.wantsHotelIdeas === true,
+            bot: () => `Great! What kind of hotel are you after in ${city.name}?`,
+            render: (ctx) => (
+                <ComboAnswer
+                    label="Hotel ideas"
+                    parts={[
+                        { id: 'area', label: 'Where in the city?', kind: 'single', required: true, options: HOTEL_AREAS, initial: ans(ctx.f, 'areaVibe') },
+                        { id: 'price', label: 'Price range', kind: 'single', required: true, options: HOTEL_PRICES, initial: null },
+                    ]}
+                    onDone={(v) => {
+                        // Also the lodging preferences, so they aren't asked again later
+                        savePrefs(ctx, { lodgingType: 'hotel', areaVibe: v.area });
+                        ctx.answer(`${HOTEL_PRICE_ANSWER[v.price]} · ${label(HOTEL_AREAS, v.area)}`);
+                        ctx.ask(`Can you suggest a few ${HOTEL_PRICE_ASK[v.price]} hotels in ${city.name}, ${HOTEL_AREA_ASK[v.area]}?`);
+                    }}
                 />
             ),
         });
