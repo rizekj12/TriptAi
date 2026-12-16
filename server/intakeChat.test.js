@@ -17,7 +17,8 @@ const app = express();
 app.use(express.json());
 const locateHotel = vi.fn();
 const pickComment = vi.fn();
-registerIntakeRoutes(app, { supabaseUrl: "http://fake", serviceKey: "service", anthropicKey: "k", intakeReply, locateHotel, pickComment, now: () => NOW });
+const checkHotelAddress = vi.fn();
+registerIntakeRoutes(app, { supabaseUrl: "http://fake", serviceKey: "service", anthropicKey: "k", intakeReply, locateHotel, pickComment, checkHotelAddress, now: () => NOW });
 
 const blankCity = { name: "", checkIn: "", checkOut: "", homebaseType: null, hotel: { name: "", address: "" }, customAddress: "", hotelAddressStatus: "idle", customAddressStatus: "idle" };
 const form = () => ({ country: "", cities: [blankCity], travelStyle: "", vacationType: "", preferences: blankPreferences() });
@@ -172,12 +173,43 @@ describe("POST /api/intake/chats/:chatId/turns", () => {
     expect(found.body.updates.cities[0]).toMatchObject({ hotel: "Park Hyatt Tokyo", hotel_address: "3-7-1-2 Nishi-Shinjuku, Tokyo, Japan", hotel_coords: [35.685, 139.691] });
     expect(found.body.changed).toEqual(["cities"]);
 
-    // Not on the map: the name is enough
+    // Not on the map: the traveler is asked for the address
     intakeReply.mockResolvedValueOnce(answer({ reply: "Lovely!", updates: { cities: [tokyo("Hotel Nowhere")] } }));
     const missing = await send({ formData });
-    expect(missing.body.reply).toBe("Lovely!");
+    expect(missing.body.reply).toBe(`Lovely! ${MESSAGES.hotelNotFound("Hotel Nowhere")}`);
+    expect(missing.body.reply).toMatch(/couldn't find the address of Hotel Nowhere on the map\. Do you want to send me the address\?/);
     expect(missing.body.updates.cities[0].hotel_address).toBeUndefined();
     expect(missing.body.changed).toEqual(["cities"]);
+
+    // Named again later: not looked up (or asked about) again
+    locateHotel.mockClear();
+    const withHotel = { ...formData, cities: [{ ...blankCity, name: "Tokyo", homebaseType: "hotel", hotel: { name: "Hotel Nowhere", address: "" } }] };
+    intakeReply.mockResolvedValueOnce(answer({ reply: "Sure!", updates: { cities: [tokyo("Hotel Nowhere")] } }));
+    expect((await send({ formData: withHotel })).body.reply).toBe("Sure!");
+    expect(locateHotel).not.toHaveBeenCalled();
+  });
+
+  test("an address the traveler sends for their hotel is checked on the map; skipping is fine too", async () => {
+    const withHotel = { ...form(), country: "Japan", cities: [{ ...blankCity, name: "Tokyo", homebaseType: "hotel", hotel: { name: "Hotel Nowhere", address: "" } }] };
+    const tokyo = (hotel_address) => ({ name: "Tokyo", check_in: null, check_out: null, stay: null, hotel: null, hotel_address });
+    checkHotelAddress.mockReset().mockImplementation(async (a) => (a.startsWith("1-2-3") ? { valid: true, lat: 35.69, lon: 139.7 } : { valid: false }));
+
+    intakeReply.mockResolvedValueOnce(answer({ reply: "Got it!", updates: { cities: [tokyo("1-2-3 Shinjuku, Tokyo")] } }));
+    const found = await send({ formData: withHotel });
+    expect(checkHotelAddress).toHaveBeenCalledWith("1-2-3 Shinjuku, Tokyo");
+    expect(found.body.reply).toBe("Got it!");
+    expect(found.body.updates.cities[0]).toMatchObject({ hotel_address: "1-2-3 Shinjuku, Tokyo", hotel_coords: [35.69, 139.7] });
+    expect(found.body.changed).toEqual(["cities"]);
+
+    intakeReply.mockResolvedValueOnce(answer({ reply: "Thanks!", updates: { cities: [tokyo("somewhere near the station")] } }));
+    const vague = await send({ formData: withHotel });
+    expect(vague.body.reply).toBe(`Thanks! ${MESSAGES.addressNotFound}`);
+    expect(vague.body.updates.cities[0].hotel_address).toBeUndefined();
+
+    intakeReply.mockResolvedValueOnce(answer({ reply: "No problem!", updates: { cities: [tokyo("skip")] } }));
+    const skipped = await send({ formData: withHotel });
+    expect(skipped.body.reply).toBe("No problem!");
+    expect(skipped.body.updates.cities[0].hotel_address).toBe("skip");
   });
 
   test("hotels the AI suggests come as cards with their address and links built by the server", async () => {

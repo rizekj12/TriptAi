@@ -31,7 +31,7 @@ import { intakeReply as defaultIntakeReply, pickComment as defaultPickComment } 
 import { createUsageTracker } from "./usage.js";
 import { logger } from "./logger.js";
 import { publicMessage } from "./errors.js";
-import { geocodeCity, geocodePlace, hotelWebsite } from "./geoapify.js";
+import { checkAddress, geocodeCity, geocodePlace, hotelWebsite } from "./geoapify.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RECENT = 30; // entries of `recent` taken per turn
@@ -40,6 +40,9 @@ const MAX_TRANSCRIPT = 400; // entries kept per chat
 const MAX_TOPICS = 6;
 
 export const MESSAGES = {
+  hotelNotFound: (name) =>
+    `I couldn't find the address of ${name} on the map. Do you want to send me the address? If not, no worries: I can plan around the hotel's name.`,
+  addressNotFound: "I couldn't find that address on the map. Could you check it? Or skip it, and I'll plan around the hotel's name.",
   paused: "Let's get back to your trip! For now, answer with the options below and you can type again after.",
   chatFull: "We've covered a lot in this chat! Finish the last few questions with the options below and your trip will be ready to create.",
   daily: (hours) =>
@@ -86,24 +89,43 @@ async function hotelIdeaCards(ideas, formData, locateHotel) {
   );
 }
 
-// Adds hotel_address and hotel_coords to the cities in `updates` whose hotel Claude named, when
-// the map has it (Claude never gives addresses). Returns the names that weren't found.
-async function addHotelAddresses(updates, formData, locateHotel) {
-  const missing = [];
+// Hotel addresses for the cities in `updates`. A newly named hotel is looked up on the map; an
+// address the traveler typed (Claude passes it on as hotel_address) is checked on the map, and
+// dropped when it isn't found. Adds hotel_address and hotel_coords when found; "skip" (they'd
+// rather not give one) is kept. Returns notes for the reply: when an address couldn't be found,
+// the traveler is asked for it, or to check it.
+async function addHotelAddresses(updates, formData, { locateHotel, checkHotelAddress }) {
+  const notes = [];
+  const country = formData.country || updates?.country;
   await Promise.all(
     (updates?.cities || []).map(async (c) => {
-      if (!c?.hotel || !c.name) return;
+      if (!c?.name) return;
       const known = (formData.cities || []).find((k) => k.name?.toLowerCase() === c.name.toLowerCase());
-      if (known?.hotel?.name?.toLowerCase() === c.hotel.toLowerCase() && known.hotelAddressStatus === "valid") return;
-      const found = await locateHotel({ name: c.hotel, city: c.name, country: formData.country || updates.country }).catch((err) => {
+      const sameHotel = !c.hotel || known?.hotel?.name?.toLowerCase() === c.hotel.toLowerCase();
+      const hotel = c.hotel || (known?.homebaseType === "hotel" ? known.hotel?.name : "");
+      const typed = c.hotel_address;
+
+      if (typed && typed !== "skip") {
+        const checked = hotel ? await checkHotelAddress(typed).catch(() => null) : null;
+        if (checked?.valid) {
+          Object.assign(c, { hotel_address: typed, hotel_coords: Number.isFinite(checked.lat) && Number.isFinite(checked.lon) ? [checked.lat, checked.lon] : null });
+        } else {
+          delete c.hotel_address;
+          if (hotel) notes.push(MESSAGES.addressNotFound);
+        }
+        return;
+      }
+      // A hotel already named before was looked up then
+      if (!c.hotel || sameHotel || typed === "skip") return;
+      const found = await locateHotel({ name: c.hotel, city: c.name, country }).catch((err) => {
         logger.warn({ err }, "Hotel lookup failed");
         return null;
       });
       if (found?.address) Object.assign(c, { hotel_address: found.address, hotel_coords: found.coords || null });
-      else missing.push(c.hotel);
+      else notes.push(MESSAGES.hotelNotFound(c.hotel));
     })
   );
-  return missing;
+  return notes;
 }
 
 const cleanText = (v, max) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -131,6 +153,7 @@ function cleanForm(raw) {
     hotel: { name: cleanText(c?.hotel?.name, 200), address: cleanText(c?.hotel?.address, 300) },
     customAddress: cleanText(c?.customAddress, 300),
     customKind: ["rental", "friends"].includes(c?.customKind) ? c.customKind : null,
+    hotelAddressSkipped: c?.hotelAddressSkipped === true,
     hotelAddressStatus: cleanText(c?.hotelAddressStatus, 20) || "idle",
     customAddressStatus: cleanText(c?.customAddressStatus, 20) || "idle",
   });
@@ -147,6 +170,7 @@ function cleanForm(raw) {
 export function registerIntakeRoutes(app, {
   supabaseUrl, serviceKey, anthropicKey, geoapifyKey, middleware = [], intakeReply = defaultIntakeReply, now = () => new Date(),
   locateHotel = (place) => defaultLocateHotel(place, geoapifyKey), pickComment = defaultPickComment,
+  checkHotelAddress = (address) => (geoapifyKey ? checkAddress(address, geoapifyKey) : Promise.resolve(null)),
 }) {
   const admin = serviceKey
     ? createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
@@ -292,16 +316,14 @@ export function registerIntakeRoutes(app, {
       return res.status(502).json({ error: publicMessage(err, "The planner couldn't answer just now. Please try again, or use the options below.") });
     }
 
-    const [hotelsNotFound, hotelIdeas] = await Promise.all([
-      addHotelAddresses(answer.updates, formData, locateHotel),
+    const [hotelNotes, hotelIdeas] = await Promise.all([
+      addHotelAddresses(answer.updates, formData, { locateHotel, checkHotelAddress }),
       hotelIdeaCards(answer.hotelIdeas, formData, locateHotel),
     ]);
     const applied = applyIntakeUpdates(formData, answer.updates, { today: earliest });
     const nextStreak = answer.onTopic ? 0 : streak + 1;
     const paused = nextStreak >= OFF_TOPIC_LIMIT;
-    // A hotel that isn't on the map is still fine: the itinerary works from its name
-    if (hotelsNotFound.length) logger.info({ hotels: hotelsNotFound }, "Chosen hotel not found on the map");
-    const notes = applied.problems.map((p) => PROBLEM_NOTES[p]).filter(Boolean);
+    const notes = [...applied.problems.map((p) => PROBLEM_NOTES[p]), ...hotelNotes].filter(Boolean);
     const reply = paused ? MESSAGES.paused : [answer.reply, ...notes].join(" ");
 
     const { input_tokens = 0, output_tokens = 0 } = usage.summary();

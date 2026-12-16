@@ -91,6 +91,15 @@ describe("applyIntakeUpdates", () => {
     expect(again.changed).toEqual([]);
   });
 
+  test("a hotel's address can come later, or be skipped", () => {
+    const f = form({ country: "Japan", cities: [{ ...blankCity, name: "Tokyo", homebaseType: "hotel", hotel: { name: "Hotel Nowhere", address: "" } }] });
+    const city = (hotel_address, extra = {}) => ({ name: "Tokyo", check_in: null, check_out: null, stay: null, hotel: null, hotel_address, ...extra });
+    const sent = apply({ cities: [city("1-2-3 Shinjuku, Tokyo", { hotel_coords: [35.69, 139.7] })] }, f).formData.cities[0];
+    expect(sent).toMatchObject({ hotel: { name: "Hotel Nowhere", address: "1-2-3 Shinjuku, Tokyo", coords: [35.69, 139.7] }, hotelAddressStatus: "valid" });
+    const skipped = apply({ cities: [city("skip")] }, f).formData.cities[0];
+    expect(skipped).toMatchObject({ hotel: { name: "Hotel Nowhere", address: "" }, hotelAddressSkipped: true });
+  });
+
   test("an Airbnb or friends' place is a custom stay of that kind", () => {
     const f = form({ country: "Japan", cities: [{ ...blankCity, name: "Tokyo" }] });
     const city = (stay) => ({ name: "Tokyo", check_in: null, check_out: null, stay, hotel: null });

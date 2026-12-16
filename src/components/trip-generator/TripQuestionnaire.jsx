@@ -336,6 +336,7 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
                     customAddressStatus: 'idle',
                     hotel: { name: idea.name, address: idea.address || '', ...(idea.coords ? { coords: idea.coords } : {}) },
                     hotelAddressStatus: idea.address ? 'valid' : 'idle',
+                    hotelAddressSkipped: false,
                 }
                 : c)),
         }));

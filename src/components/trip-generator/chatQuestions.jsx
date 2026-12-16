@@ -197,7 +197,7 @@ export function buildQuestions(f) {
                         ctx.patchCity(i, {
                             homebaseType: custom ? 'custom' : id,
                             customKind: custom ? id : null,
-                            ...(id !== 'hotel' ? { hotel: { name: '', address: '', coords: null, confirmationCode: '' }, hotelAddressStatus: 'idle' } : {}),
+                            ...(id !== 'hotel' ? { hotel: { name: '', address: '', coords: null, confirmationCode: '' }, hotelAddressStatus: 'idle', hotelAddressSkipped: false } : {}),
                             ...(!custom ? { customAddress: '', customAddressStatus: 'idle' } : {}),
                         });
                         ctx.forget((k) => k === `hotel-${i}` || k === `address-${i}`);
@@ -210,9 +210,15 @@ export function buildQuestions(f) {
             key: `hotel-${i}`,
             group: 'stay',
             when: () => city.homebaseType === 'hotel',
-            // A hotel named in the chat (or chosen from its ideas) is enough: the address is optional
-            filled: (x) => !!x.cities[i]?.hotel?.name,
-            bot: () => `Which hotel in ${city.name}? Search for it, or just type its name.`,
+            // A hotel named in the chat (or chosen from its ideas) with its address found on the map,
+            // or without one when they'd rather not give it
+            filled: (x) => !!x.cities[i]?.hotel?.name && (x.cities[i].hotelAddressStatus === 'valid' || !!x.cities[i].hotelAddressSkipped),
+            bot: (x, needs, chat = {}) =>
+                !city.hotel?.name
+                    ? `Which hotel in ${city.name}? Search for it, or just type its name.`
+                    : chat.afterAi
+                        ? 'You can add the address here too, or tap Send to skip it 👇'
+                        : `Want to add ${city.hotel.name}'s address? Type it here or in the chat, or tap Send to skip it.`,
             render: (ctx) => (
                 <HotelAnswer
                     city={city}

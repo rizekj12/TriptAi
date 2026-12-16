@@ -46,7 +46,7 @@ export const INTAKE_RESPONSE_SCHEMA = obj({
   updates: obj({
     plan_detail: pick(PLAN_DETAIL),
     country: str,
-    cities: list(obj({ name: str, check_in: str, check_out: str, stay: pick(STAYS), hotel: str })),
+    cities: list(obj({ name: str, check_in: str, check_out: str, stay: pick(STAYS), hotel: str, hotel_address: str })),
     travel_style: pick(TRAVEL_STYLE_IDS),
     vacation_type: pick(VACATION_TYPE_IDS),
     group_type: pick(ids(GROUP_TYPES)),
@@ -103,6 +103,7 @@ export function fromResponse(updates) {
           check_out: c?.check_out || null,
           stay: c?.stay || null,
           hotel: cleanText(c?.hotel, 120) || null,
+          hotel_address: cleanText(c?.hotel_address, 300) || null,
         }))
       : null;
   }
@@ -206,19 +207,24 @@ export function applyIntakeUpdates(formData, updates, { today } = {}) {
           if (type !== "custom") Object.assign(city, { customAddress: "", customAddressStatus: "idle", customKind: null });
           else city.customKind = customKind;
         }
-        if (hotelName) {
-          const sameHotel = city.hotel?.name?.toLowerCase() === hotelName.toLowerCase();
-          const address = cleanText(c.hotel_address, 300);
-          const coords = Array.isArray(c.hotel_coords) && c.hotel_coords.length === 2 && c.hotel_coords.every(Number.isFinite) ? c.hotel_coords : null;
+        // hotel_address: one the server found or checked on the map, or "skip" (the traveler
+        // would rather not give it: the itinerary works from the hotel's name)
+        const skipAddress = c.hotel_address === "skip";
+        const address = skipAddress ? "" : cleanText(c.hotel_address, 300);
+        const coords = Array.isArray(c.hotel_coords) && c.hotel_coords.length === 2 && c.hotel_coords.every(Number.isFinite) ? c.hotel_coords : null;
+        const sameHotel = !hotelName || city.hotel?.name?.toLowerCase() === hotelName.toLowerCase();
+        if (city.homebaseType === "hotel" && (hotelName || city.hotel?.name)) {
           if (!sameHotel || (address && city.hotelAddressStatus !== "valid")) {
             city.hotel = {
               name: sameHotel ? city.hotel.name : hotelName,
               address,
               ...(coords ? { coords } : {}),
-              ...(sameHotel && city.hotel.confirmationCode ? { confirmationCode: city.hotel.confirmationCode } : {}),
+              ...(sameHotel && city.hotel?.confirmationCode ? { confirmationCode: city.hotel.confirmationCode } : {}),
             };
             city.hotelAddressStatus = address ? "valid" : "idle";
+            city.hotelAddressSkipped = false;
           }
+          if (skipAddress && city.hotelAddressStatus !== "valid") city.hotelAddressSkipped = true;
         }
         return city;
       });

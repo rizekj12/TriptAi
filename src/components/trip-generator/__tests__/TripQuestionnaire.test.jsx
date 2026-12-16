@@ -380,18 +380,48 @@ describe("TripQuestionnaire typing to the AI", () => {
     });
   });
 
-  test("a hotel named in the chat that isn't on the map is still fine without its address", async () => {
-    sendIntakeTurn.mockResolvedValueOnce(reply({ reply: "Nice choice!", updates: { cities: [{ name: "Tokyo", check_in: null, check_out: null, stay: null, hotel: "Hotel Nowhere" }] } }));
+  test("a hotel named in the chat that isn't on the map: the address is asked for, and can be sent or skipped", async () => {
+    const tokyo = (extra) => ({ cities: [{ name: "Tokyo", check_in: null, check_out: null, stay: null, hotel: null, hotel_address: null, ...extra }] });
+    sendIntakeTurn
+      .mockResolvedValueOnce(reply({ reply: "Nice choice! I couldn't find the address of Hotel Nowhere on the map. Do you want to send me the address?", updates: tokyo({ hotel: "Hotel Nowhere" }) }))
+      .mockResolvedValueOnce(reply({ reply: "No worries!", updates: tokyo({ hotel_address: "skip" }) }));
     const onComplete = setup();
     startTrip(/in a hurry/);
     type("We're at Hotel Nowhere");
-    expect(await screen.findByText("Nice choice!")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Hotel address")).toBeNull();
+    expect(await screen.findByText(/Do you want to send me the address\?/)).toBeInTheDocument();
+    // The hotel card waits, with the name filled in
+    expect(screen.getByText("You can add the address here too, or tap Send to skip it 👇")).toBeInTheDocument();
+    expect(screen.getByLabelText("Hotel name")).toHaveValue("Hotel Nowhere");
+
+    type("no, I don't have it");
+    expect(await screen.findByText("No worries!")).toBeInTheDocument();
+    expect(screen.getByText("Are you visiting any other cities on this trip?")).toBeInTheDocument();
     tap("No, that's all");
     tap("Not yet");
     pickStyle("Flexible", "Balanced");
     generate();
     expect(onComplete.mock.calls[0][0].cities[0]).toMatchObject({ homebaseType: "hotel", hotel: { name: "Hotel Nowhere", address: "" } });
+  });
+
+  test("an address sent in the chat for the hotel fills it in", async () => {
+    const tokyo = (extra) => ({ cities: [{ name: "Tokyo", check_in: null, check_out: null, stay: null, hotel: null, hotel_address: null, ...extra }] });
+    sendIntakeTurn
+      .mockResolvedValueOnce(reply({ reply: "Do you want to send me the address?", updates: tokyo({ hotel: "Hotel Nowhere" }) }))
+      .mockResolvedValueOnce(reply({ reply: "Got it!", updates: tokyo({ hotel_address: "1-2-3 Shinjuku, Tokyo", hotel_coords: [35.69, 139.7] }) }));
+    const onComplete = setup();
+    startTrip(/in a hurry/);
+    type("We're at Hotel Nowhere");
+    expect(await screen.findByText("Do you want to send me the address?")).toBeInTheDocument();
+    type("1-2-3 Shinjuku, Tokyo");
+    expect(await screen.findByText("Got it!")).toBeInTheDocument();
+    tap("No, that's all");
+    tap("Not yet");
+    pickStyle("Flexible", "Balanced");
+    generate();
+    expect(onComplete.mock.calls[0][0].cities[0]).toMatchObject({
+      hotel: { name: "Hotel Nowhere", address: "1-2-3 Shinjuku, Tokyo", coords: [35.69, 139.7] },
+      hotelAddressStatus: "valid",
+    });
   });
 
   test("hotel ideas show as cards with links, and choosing one sets the stay", async () => {

@@ -142,6 +142,16 @@ export async function locateHomebase(cityForm, apiKey, { country } = {}) {
   return null;
 }
 
+// Checks an address typed by a traveler: { valid, lat, lon, formatted }. Valid means precise
+// enough to pin (not just a country or state) with the geocoder's confidence at least 0.4.
+export async function checkAddress(address, apiKey) {
+  const url = `${GEOCODE_URL}?text=${encodeURIComponent(address)}&format=json&apiKey=${apiKey}`;
+  const result = (await rateLimitedFetchJson(url)).results?.[0];
+  const confidence = result?.rank?.confidence ?? 0;
+  const tooVague = !result || ["country", "state"].includes(result.result_type);
+  return { valid: !tooVague && confidence >= 0.4, lat: result?.lat, lon: result?.lon, formatted: result?.formatted };
+}
+
 // locateHomebase for every city in a trip: { [city]: homebase | null }. Never throws; a city
 // whose lookup failed is left out so it can be retried later.
 export async function homebasesForTrip(formData, apiKey) {
