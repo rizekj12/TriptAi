@@ -1,3 +1,4 @@
+import { countryCode } from "../src/utils/countryFlags.js";
 import { placePhoto } from "./placePhotos.js";
 // Geoapify geocoding helpers (https://apidocs.geoapify.com/docs/geocoding/)
 const GEOCODE_URL = "https://api.geoapify.com/v1/geocode/search";
@@ -25,9 +26,15 @@ async function rateLimitedFetchJson(url) {
 }
 
 // Center of a city as { lat, lon }, or null if Geoapify can't find it
+// Searched only within the trip's country when it's one we know: otherwise "San José, Costa
+// Rica" finds San Jose, California.
 export async function geocodeCity(city, country, apiKey) {
   const text = [city, country].filter(Boolean).join(", ");
-  const url = `${GEOCODE_URL}?text=${encodeURIComponent(text)}&type=city&format=json&apiKey=${apiKey}`;
+  const code = countryCode(country);
+  const url =
+    `${GEOCODE_URL}?text=${encodeURIComponent(text)}&type=city&format=json` +
+    (code ? `&filter=countrycode:${code.toLowerCase()}` : "") +
+    `&apiKey=${apiKey}`;
   const data = await rateLimitedFetchJson(url);
   const result = data.results?.[0];
   return result ? { lat: result.lat, lon: result.lon } : null;
