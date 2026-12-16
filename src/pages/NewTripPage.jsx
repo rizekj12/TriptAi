@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import TripQuestionnaire from "../components/trip-generator/TripQuestionnaire";
 import LoadingScreen from "../components/LoadingScreen";
 import { useTrip, useStartGeneration, useSaveDraft } from "../hooks/useTrips";
-import { COUNTRIES } from "../data/countriesAndCities";
+import { COUNTRIES } from "../../shared/countriesAndCities";
 
 // Handles both /new and /drafts/:draftId (continuing a saved questionnaire)
 export default function NewTripPage() {

@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { Plus, MapPin, Map, Download } from "lucide-react";
 import TripThumb from "./TripThumb";
-import { getCountryFlagOnly } from "../../utils/countryFlags";
+import { getCountryFlagOnly } from "../../../shared/countryFlags";
 import { FEATURED_DESTINATIONS } from "../../data/destinationImages";
 
 const STEPS = [

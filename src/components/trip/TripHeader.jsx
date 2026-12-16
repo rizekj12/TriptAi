@@ -4,7 +4,7 @@ import { ArrowLeft, Download, Loader2 } from "lucide-react";
 import Logo from "../Logo";
 import CrewBubbles from "../crew/CrewBubbles";
 import { formatRange } from "../../utils/calendar";
-import { getCountryFlagOnly } from "../../utils/countryFlags";
+import { getCountryFlagOnly } from "../../../shared/countryFlags";
 import { placeName, useHomeCountry } from "../../utils/tripName";
 
 // Trip overview: back link, travelers and actions, the trip's name, and dates.
