@@ -42,7 +42,7 @@ export const INTAKE_RESPONSE_SCHEMA = obj({
   updates: obj({
     plan_detail: pick(PLAN_DETAIL),
     country: str,
-    cities: list(obj({ name: str, check_in: str, check_out: str, stay: pick(HOMEBASE_TYPES) })),
+    cities: list(obj({ name: str, check_in: str, check_out: str, stay: pick(HOMEBASE_TYPES), hotel: str })),
     travel_style: pick(TRAVEL_STYLE_IDS),
     vacation_type: pick(VACATION_TYPE_IDS),
     group_type: pick(ids(GROUP_TYPES)),
@@ -91,7 +91,13 @@ export function fromResponse(updates) {
   if (u.occasion && !u.occasion.type && !String(u.occasion.note || "").trim()) out.occasion = null;
   if (Array.isArray(u.cities)) {
     out.cities = u.cities.length
-      ? u.cities.map((c) => ({ name: c?.name, check_in: c?.check_in || null, check_out: c?.check_out || null, stay: c?.stay || null }))
+      ? u.cities.map((c) => ({
+          name: c?.name,
+          check_in: c?.check_in || null,
+          check_out: c?.check_out || null,
+          stay: c?.stay || null,
+          hotel: cleanText(c?.hotel, 120) || null,
+        }))
       : null;
   }
   return out;
@@ -181,10 +187,28 @@ export function applyIntakeUpdates(formData, updates, { today } = {}) {
         if (checkIn && today && checkIn < today) problems.push("past_dates");
         else if (checkIn && checkOut && checkOut <= checkIn) problems.push("bad_dates");
         else if (checkIn) Object.assign(city, { checkIn, checkOut: checkOut || (city.checkOut > checkIn ? city.checkOut : "") });
+        // A hotel they named (or chose from the AI's ideas). Its address isn't from the AI: the
+        // server looks the hotel up on the map and adds hotel_address and hotel_coords when found.
+        const hotelName = cleanText(c.hotel, 120);
+        if (hotelName) c.stay = "hotel";
         if (HOMEBASE_TYPES.includes(c.stay) && c.stay !== city.homebaseType) {
           city.homebaseType = c.stay;
           if (c.stay !== "hotel") Object.assign(city, { hotel: { name: "", address: "" }, hotelAddressStatus: "idle" });
           if (c.stay !== "custom") Object.assign(city, { customAddress: "", customAddressStatus: "idle" });
+        }
+        if (hotelName) {
+          const sameHotel = city.hotel?.name?.toLowerCase() === hotelName.toLowerCase();
+          const address = cleanText(c.hotel_address, 300);
+          const coords = Array.isArray(c.hotel_coords) && c.hotel_coords.length === 2 && c.hotel_coords.every(Number.isFinite) ? c.hotel_coords : null;
+          if (!sameHotel || (address && city.hotelAddressStatus !== "valid")) {
+            city.hotel = {
+              name: sameHotel ? city.hotel.name : hotelName,
+              address,
+              ...(coords ? { coords } : {}),
+              ...(sameHotel && city.hotel.confirmationCode ? { confirmationCode: city.hotel.confirmationCode } : {}),
+            };
+            city.hotelAddressStatus = address ? "valid" : "idle";
+          }
         }
         return city;
       });
@@ -249,8 +273,8 @@ export function questionTopic(key, formData = {}) {
     timing: "their arrival time on day 1, departure time on the last day, and where they're coming from",
     flights: "whether their flights are booked (they can add them with the form below)",
     stay: `where they're staying in ${city}: a hotel, another address, or not booked yet`,
-    hotel: `which hotel in ${city} (they pick it with the search below)`,
-    address: `the address they're staying at in ${city} (they enter it below)`,
+    hotel: `which hotel in ${city} (they can name it, or search for it below; the app finds the address, and "Not booked yet" is fine too)`,
+    address: `the address they're staying at in ${city} (they enter it below, or choose "Not booked yet")`,
     lodging: "what kind of place and area they'd like to stay in",
     who: "who's going: the kind of group, how many travelers and their ages, and any pets",
     budget: "their budget (a rough range, total or per day)",

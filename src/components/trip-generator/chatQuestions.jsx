@@ -93,6 +93,12 @@ const travelersText = (t) =>
 
 const listText = (options, ids) => ids.map((id) => label(options, id)).join(', ');
 
+// Not booked after all: the city's stay becomes "Not booked yet"
+const notBooked = (ctx, i) => {
+    ctx.patchCity(i, { homebaseType: 'skip', hotel: { name: '', address: '', coords: null, confirmationCode: '' }, customAddress: '', hotelAddressStatus: 'idle', customAddressStatus: 'idle' });
+    ctx.answer('Not booked yet');
+};
+
 export function buildQuestions(f) {
     const q = [];
     const add = (question) => q.push(question);
@@ -251,9 +257,16 @@ export function buildQuestions(f) {
             key: `hotel-${i}`,
             group: 'stay',
             when: () => city.homebaseType === 'hotel',
-            bot: () => 'Which hotel?',
+            // A hotel the AI trip planner was told about, found on the map
+            filled: (x) => !!(x.cities[i]?.hotel?.name && x.cities[i]?.hotel?.address && x.cities[i]?.hotelAddressStatus === 'valid'),
+            bot: () => (city.hotel?.name ? `Let's get ${city.hotel.name}'s address so I can plan around it.` : 'Which hotel?'),
             render: (ctx) => (
-                <HotelAnswer city={city} country={ctx.f.country} onSend={(patch) => { ctx.patchCity(i, patch); ctx.answer(patch.hotel.name); }} />
+                <HotelAnswer
+                    city={city}
+                    country={ctx.f.country}
+                    onSend={(patch) => { ctx.patchCity(i, patch); ctx.answer(patch.hotel.name); }}
+                    onSkip={() => notBooked(ctx, i)}
+                />
             ),
         });
         add({
@@ -262,7 +275,11 @@ export function buildQuestions(f) {
             when: () => city.homebaseType === 'custom',
             bot: () => "What's the address?",
             render: (ctx) => (
-                <AddressAnswer initial={city.customAddress} onSend={(patch) => { ctx.patchCity(i, patch); ctx.answer(patch.customAddress); }} />
+                <AddressAnswer
+                    initial={city.customAddress}
+                    onSend={(patch) => { ctx.patchCity(i, patch); ctx.answer(patch.customAddress); }}
+                    onSkip={() => notBooked(ctx, i)}
+                />
             ),
         });
     });

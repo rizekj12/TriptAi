@@ -27,6 +27,7 @@ import { intakeReply as defaultIntakeReply } from "./intake.js";
 import { createUsageTracker } from "./usage.js";
 import { logger } from "./logger.js";
 import { publicMessage } from "./errors.js";
+import { geocodeCity, geocodePlace } from "./geoapify.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RECENT = 30; // entries of `recent` taken per turn
@@ -45,6 +46,34 @@ const PROBLEM_NOTES = {
   bad_dates: "The check-out date needs to be after check-in, so I haven't saved those dates.",
   unknown_country: "I couldn't find that destination in our list, so please pick the country below.",
 };
+const hotelNotFound = (name) => `I couldn't find ${name} on the map, so tap Search hotels below to pick it and its address.`;
+
+// A hotel's address and coordinates from the map: { address, coords } or null
+async function defaultLocateHotel({ name, city, country }, apiKey) {
+  if (!apiKey) return null;
+  const center = await geocodeCity(city, country, apiKey);
+  return center ? geocodePlace({ name, city, country }, center, apiKey) : null;
+}
+
+// Adds hotel_address and hotel_coords to the cities in `updates` whose hotel Claude named, when
+// the map has it (Claude never gives addresses). Returns the names that weren't found.
+async function addHotelAddresses(updates, formData, locateHotel) {
+  const missing = [];
+  await Promise.all(
+    (updates?.cities || []).map(async (c) => {
+      if (!c?.hotel || !c.name) return;
+      const known = (formData.cities || []).find((k) => k.name?.toLowerCase() === c.name.toLowerCase());
+      if (known?.hotel?.name?.toLowerCase() === c.hotel.toLowerCase() && known.hotelAddressStatus === "valid") return;
+      const found = await locateHotel({ name: c.hotel, city: c.name, country: formData.country || updates.country }).catch((err) => {
+        logger.warn({ err }, "Hotel lookup failed");
+        return null;
+      });
+      if (found?.address) Object.assign(c, { hotel_address: found.address, hotel_coords: found.coords || null });
+      else missing.push(c.hotel);
+    })
+  );
+  return missing;
+}
 
 const cleanText = (v, max) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
@@ -83,7 +112,10 @@ function cleanForm(raw) {
   };
 }
 
-export function registerIntakeRoutes(app, { supabaseUrl, serviceKey, anthropicKey, middleware = [], intakeReply = defaultIntakeReply, now = () => new Date() }) {
+export function registerIntakeRoutes(app, {
+  supabaseUrl, serviceKey, anthropicKey, geoapifyKey, middleware = [], intakeReply = defaultIntakeReply, now = () => new Date(),
+  locateHotel = (place) => defaultLocateHotel(place, geoapifyKey),
+}) {
   const admin = serviceKey
     ? createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
     : null;
@@ -193,10 +225,11 @@ export function registerIntakeRoutes(app, { supabaseUrl, serviceKey, anthropicKe
       return res.status(502).json({ error: publicMessage(err, "The planner couldn't answer just now. Please try again, or use the options below.") });
     }
 
+    const hotelsNotFound = await addHotelAddresses(answer.updates, formData, locateHotel);
     const applied = applyIntakeUpdates(formData, answer.updates, { today: earliest });
     const nextStreak = answer.onTopic ? 0 : streak + 1;
     const paused = nextStreak >= OFF_TOPIC_LIMIT;
-    const notes = applied.problems.map((p) => PROBLEM_NOTES[p]).filter(Boolean);
+    const notes = [...applied.problems.map((p) => PROBLEM_NOTES[p]), ...hotelsNotFound.map(hotelNotFound)].filter(Boolean);
     const reply = paused ? MESSAGES.paused : [answer.reply, ...notes].join(" ");
 
     const { input_tokens = 0, output_tokens = 0 } = usage.summary();

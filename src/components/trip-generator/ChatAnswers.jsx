@@ -215,8 +215,8 @@ function AddressStatus({ status }) {
     return null;
 }
 
-// A booked hotel: search for it, or type its name and address
-export function HotelAnswer({ city, country, onSend }) {
+// A booked hotel: search for it, or type its name and address. `onSkip`: not booked after all.
+export function HotelAnswer({ city, country, onSend, onSkip }) {
     const [hotel, setHotel] = useState({ name: '', address: '', confirmationCode: '', ...city.hotel });
     const [searching, setSearching] = useState(false);
     const [verified, setVerified] = useState(city.hotelAddressStatus === 'valid' ? city.hotel.address : null);
@@ -260,8 +260,12 @@ export function HotelAnswer({ city, country, onSend }) {
                     aria-label="Confirmation code"
                     className={`${fieldClass} font-mono uppercase placeholder:normal-case placeholder:font-sans`}
                 />
+                {hotel.name.trim() && !hotel.address.trim() && (
+                    <p className="text-sm text-slate-500">Don't know the address? Tap Search hotels above to find {hotel.name.trim()} and fill it in.</p>
+                )}
                 <AddressStatus status={status} />
                 <Actions>
+                    {onSkip && <SkipButton onClick={onSkip}>Not booked yet</SkipButton>}
                     <SendButton disabled={!ready} />
                 </Actions>
             </AnswerCard>
@@ -283,7 +287,7 @@ export function HotelAnswer({ city, country, onSend }) {
 }
 
 // Their own place (an Airbnb, a friend's flat...)
-export function AddressAnswer({ initial, onSend }) {
+export function AddressAnswer({ initial, onSend, onSkip }) {
     const [address, setAddress] = useState(initial || '');
     const [status, setStatus, check] = useAddressCheck();
     const ready = address.trim() && status !== 'checking';
@@ -299,6 +303,7 @@ export function AddressAnswer({ initial, onSend }) {
                 <input value={address} onChange={(e) => { setAddress(e.target.value); setStatus('idle'); }} placeholder="e.g. 123 Main St, Tokyo" aria-label="Address" className={fieldClass} />
                 <AddressStatus status={status} />
                 <Actions>
+                    {onSkip && <SkipButton onClick={onSkip}>Not booked yet</SkipButton>}
                     <SendButton disabled={!ready} />
                 </Actions>
             </AnswerCard>

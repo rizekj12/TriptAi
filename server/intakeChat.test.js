@@ -15,7 +15,8 @@ const NOW = new Date("2027-01-10T12:00:00Z");
 const intakeReply = vi.fn();
 const app = express();
 app.use(express.json());
-registerIntakeRoutes(app, { supabaseUrl: "http://fake", serviceKey: "service", anthropicKey: "k", intakeReply, now: () => NOW });
+const locateHotel = vi.fn();
+registerIntakeRoutes(app, { supabaseUrl: "http://fake", serviceKey: "service", anthropicKey: "k", intakeReply, locateHotel, now: () => NOW });
 
 const blankCity = { name: "", checkIn: "", checkOut: "", homebaseType: null, hotel: { name: "", address: "" }, customAddress: "", hotelAddressStatus: "idle", customAddressStatus: "idle" };
 const form = () => ({ country: "", cities: [blankCity], travelStyle: "", vacationType: "", preferences: blankPreferences() });
@@ -153,5 +154,25 @@ describe("POST /api/intake/chats/:chatId/turns", () => {
     expect(failed.body.error).toMatch(/try again/);
     expect(chat().user_turns).toBe(1);
     expect(db.rows("intake_turns")).toHaveLength(1);
+  });
+
+  test("a hotel the traveler chose comes with its address from the map, never from the AI", async () => {
+    const tokyo = (hotel) => ({ name: "Tokyo", check_in: null, check_out: null, stay: null, hotel });
+    locateHotel.mockReset().mockImplementation(async ({ name }) =>
+      name === "Park Hyatt Tokyo" ? { address: "3-7-1-2 Nishi-Shinjuku, Tokyo, Japan", coords: [35.685, 139.691] } : null
+    );
+    const formData = { ...form(), country: "Japan", cities: [{ ...blankCity, name: "Tokyo" }] };
+
+    intakeReply.mockResolvedValueOnce(answer({ reply: "Great pick!", updates: { cities: [tokyo("Park Hyatt Tokyo")] } }));
+    const found = await send({ formData });
+    expect(locateHotel).toHaveBeenCalledWith({ name: "Park Hyatt Tokyo", city: "Tokyo", country: "Japan" });
+    expect(found.body.reply).toBe("Great pick!");
+    expect(found.body.updates.cities[0]).toMatchObject({ hotel: "Park Hyatt Tokyo", hotel_address: "3-7-1-2 Nishi-Shinjuku, Tokyo, Japan", hotel_coords: [35.685, 139.691] });
+    expect(found.body.changed).toEqual(["cities"]);
+
+    intakeReply.mockResolvedValueOnce(answer({ reply: "Lovely!", updates: { cities: [tokyo("Hotel Nowhere")] } }));
+    const missing = await send({ formData });
+    expect(missing.body.reply).toBe("Lovely! I couldn't find Hotel Nowhere on the map, so tap Search hotels below to pick it and its address.");
+    expect(missing.body.updates.cities[0].hotel_address).toBeUndefined();
   });
 });

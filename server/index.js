@@ -158,6 +158,7 @@ registerIntakeRoutes(app, {
   supabaseUrl: SUPABASE_URL,
   serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
   anthropicKey: ANTHROPIC_API_KEY,
+  geoapifyKey: process.env.GEOAPIFY_API_KEY,
   middleware: [guards.limits.chat, guards.requireUser],
 });
 registerCollaborationRoutes(app, {

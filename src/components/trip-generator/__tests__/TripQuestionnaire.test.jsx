@@ -307,6 +307,45 @@ describe("TripQuestionnaire typing to the AI", () => {
     expect(screen.queryByText("Japan please", { selector: "div" })).not.toBeInTheDocument();
   });
 
+  test("a hotel picked in the chat with its address found skips the hotel questions; without one, it's asked for", async () => {
+    const tokyo = (hotel) => ({ cities: [{ name: "Tokyo", check_in: null, check_out: null, stay: null, ...hotel }] });
+    sendIntakeTurn
+      .mockResolvedValueOnce(reply({ reply: "Park Hyatt Tokyo is a classic.", updates: tokyo({ hotel: "Park Hyatt Tokyo", hotel_address: "3-7-1-2 Nishi-Shinjuku, Tokyo", hotel_coords: [35.685, 139.691] }) }));
+    const onComplete = setup();
+    startTrip(/in a hurry/);
+    tap("No, that's all");
+    tap("Not yet");
+    expect(screen.getByText(/Where are you staying in Tokyo/)).toBeInTheDocument();
+    type("Let's do the Park Hyatt Tokyo");
+    expect(await screen.findByText("Park Hyatt Tokyo is a classic.")).toBeInTheDocument();
+    // Straight on to the travel style
+    pickStyle("Flexible", "Balanced");
+    generate();
+    expect(onComplete.mock.calls[0][0].cities[0]).toMatchObject({
+      homebaseType: "hotel",
+      hotel: { name: "Park Hyatt Tokyo", address: "3-7-1-2 Nishi-Shinjuku, Tokyo", coords: [35.685, 139.691] },
+      hotelAddressStatus: "valid",
+    });
+  });
+
+  test("a hotel without an address can be found with search, or left as not booked yet", async () => {
+    sendIntakeTurn.mockResolvedValueOnce(reply({ reply: "Nice choice!", updates: { cities: [{ name: "Tokyo", check_in: null, check_out: null, stay: null, hotel: "Hotel Nowhere" }] } }));
+    const onComplete = setup();
+    startTrip(/in a hurry/);
+    tap("No, that's all");
+    tap("Not yet");
+    type("We're at Hotel Nowhere");
+    expect(await screen.findByText("Nice choice!")).toBeInTheDocument();
+    expect(screen.getByText("Let's get Hotel Nowhere's address so I can plan around it.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Hotel name")).toHaveValue("Hotel Nowhere");
+    expect(screen.getByText(/Don't know the address\? Tap Search hotels/)).toBeInTheDocument();
+
+    tap("Not booked yet");
+    pickStyle("Flexible", "Balanced");
+    generate();
+    expect(onComplete.mock.calls[0][0].cities[0]).toMatchObject({ homebaseType: "skip", hotel: { name: "", address: "" } });
+  });
+
   test("a message from the review goes along with the trip", async () => {
     sendIntakeTurn.mockResolvedValue(reply({ reply: "Sure, early birds it is.", updates: { travel_style: "early_bird" } }));
     const onComplete = setup(oldDraft());
