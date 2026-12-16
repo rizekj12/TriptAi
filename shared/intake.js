@@ -5,7 +5,7 @@
 // and for the trip details it understood (INTAKE_RESPONSE_SCHEMA). applyIntakeUpdates() is the
 // only way those details reach the trip: each one is checked here, so the AI can never put
 // anything into a trip that the questionnaire's own controls couldn't.
-import { COUNTRIES, DESTINATION_ALIASES } from "../src/data/countriesAndCities.js";
+import { COUNTRIES, DESTINATION_ALIASES } from "./countriesAndCities.js";
 import { tripLengthDays, MAX_TRIP_DAYS } from "./tripLength.js";
 import { staySummary } from "./stays.js";
 import {

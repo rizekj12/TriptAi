@@ -5,7 +5,7 @@ import HotelSearchModal from './HotelSearchModal';
 import { Stepper } from './PreferenceInputs';
 import TimeSelect from '../TimeSelect';
 import { FlightFields } from '../reservations/ReservationFields';
-import { CITIES_BY_COUNTRY } from '../../data/countriesAndCities';
+import { CITIES_BY_COUNTRY } from '../../../shared/countriesAndCities';
 import { validateAddress } from '../../utils/addressValidation';
 import { BLANK_FLIGHT, newReservationId, hasDetails } from '../../utils/reservations';
 import { MAX_TRIP_DAYS, tripLengthDays, latestCheckOut, isAllowedTripLength } from '../../../shared/tripLength.js';

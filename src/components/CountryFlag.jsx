@@ -1,6 +1,6 @@
 import React from "react";
 import { MapPin } from "lucide-react";
-import { countryCode, flagForCode } from "../utils/countryFlags";
+import { countryCode, flagForCode } from "../../shared/countryFlags";
 
 // Flag emoji for a destination name, or a map pin if we don't know its code
 export default function CountryFlag({ name, size = "text-lg" }) {

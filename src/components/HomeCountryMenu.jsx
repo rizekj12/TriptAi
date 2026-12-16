@@ -4,7 +4,7 @@ import CountryFlag from "./CountryFlag";
 import { supabase } from "../utils/supabase";
 import { useAuth } from "../context/AuthContext";
 import { useClickOutside } from "../hooks/useClickOutside";
-import { COUNTRIES } from "../data/countriesAndCities";
+import { COUNTRIES } from "../../shared/countriesAndCities";
 import { searchDestinations, guessHomeCountry } from "../utils/destinationSearch";
 
 // "Based in" country picker for the header, like Expedia's site setting. Saved on the
