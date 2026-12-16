@@ -8,6 +8,7 @@ import {
     FlightsAnswer, BudgetAnswer, SplurgeSaveAnswer, InterestsAnswer, ComboAnswer,
 } from './ChatAnswers';
 import { formatTime } from '../TimeSelect';
+import { allStaysBooked } from '../../../shared/stays.js';
 
 // The chat questionnaire's script: the same questions as the old step-by-step form, in the
 // same order, asked one at a time. Each question has a `key` (unique, per city where needed),
@@ -55,6 +56,9 @@ const indexOf = (key) => Number(key.match(/-(\d+)$/)?.[1]);
 export const perCity = /^(city-name|city-dates|more-cities|stay|hotel|address)-\d+$/;
 
 const YES_NO = [['yes', 'Yes'], ['no', 'No']];
+// What the budget questions offer: lodging only while somewhere isn't booked yet
+const budgetParts = (f) => (allStaysBooked(f.cities) ? BUDGET_PARTS.filter(([id]) => id !== 'lodging') : BUDGET_PARTS);
+const STAY_OPTIONS = [['hotel', 'A hotel'], ['rental', 'An Airbnb or rental'], ['friends', 'Friends or family'], ['skip', 'Not booked yet']];
 
 // A 1–5 scale as three taps: one end, in between, the other end
 const scaleOptions = (key) => {
@@ -96,7 +100,7 @@ const listText = (options, ids) => ids.map((id) => label(options, id)).join(', '
 
 // Not booked after all: the city's stay becomes "Not booked yet"
 const notBooked = (ctx, i) => {
-    ctx.patchCity(i, { homebaseType: 'skip', hotel: { name: '', address: '', coords: null, confirmationCode: '' }, customAddress: '', hotelAddressStatus: 'idle', customAddressStatus: 'idle' });
+    ctx.patchCity(i, { homebaseType: 'skip', customKind: null, hotel: { name: '', address: '', coords: null, confirmationCode: '' }, customAddress: '', hotelAddressStatus: 'idle', customAddressStatus: 'idle' });
     ctx.answer('Not booked yet');
 };
 
@@ -136,7 +140,7 @@ export function buildQuestions(f) {
                 onSend={(country) => {
                     if (country !== ctx.f.country) {
                         // New destination: its cities and stays need asking again
-                        ctx.update({ country, cities: ctx.f.cities.map((c) => ({ ...c, name: '', homebaseType: null, hotel: { name: '', address: '' }, customAddress: '', hotelAddressStatus: 'idle', customAddressStatus: 'idle' })) });
+                        ctx.update({ country, cities: ctx.f.cities.map((c) => ({ ...c, name: '', homebaseType: null, customKind: null, hotel: { name: '', address: '' }, customAddress: '', hotelAddressStatus: 'idle', customAddressStatus: 'idle' })) });
                         ctx.forget((k) => /^(city-name|stay|hotel|address)-\d+$/.test(k));
                     }
                     ctx.answer(country);
@@ -178,6 +182,63 @@ export function buildQuestions(f) {
                 />
             ),
         });
+        // Where they're staying, right after the city's dates. Addresses are optional.
+        add({
+            key: `stay-${i}`,
+            group: 'stay',
+            filled: (x) => !!x.cities[i]?.homebaseType,
+            bot: () => `Where are you staying in ${city.name}? 🏨`,
+            render: (ctx) => (
+                <Choices
+                    label="Where you're staying"
+                    options={STAY_OPTIONS}
+                    onPick={(id, text) => {
+                        const custom = id === 'rental' || id === 'friends';
+                        ctx.patchCity(i, {
+                            homebaseType: custom ? 'custom' : id,
+                            customKind: custom ? id : null,
+                            ...(id !== 'hotel' ? { hotel: { name: '', address: '', coords: null, confirmationCode: '' }, hotelAddressStatus: 'idle' } : {}),
+                            ...(!custom ? { customAddress: '', customAddressStatus: 'idle' } : {}),
+                        });
+                        ctx.forget((k) => k === `hotel-${i}` || k === `address-${i}`);
+                        ctx.answer(text);
+                    }}
+                />
+            ),
+        });
+        add({
+            key: `hotel-${i}`,
+            group: 'stay',
+            when: () => city.homebaseType === 'hotel',
+            // A hotel named in the chat (or chosen from its ideas) is enough: the address is optional
+            filled: (x) => !!x.cities[i]?.hotel?.name,
+            bot: () => `Which hotel in ${city.name}? Search for it, or just type its name.`,
+            render: (ctx) => (
+                <HotelAnswer
+                    city={city}
+                    country={ctx.f.country}
+                    onSend={(patch) => { ctx.patchCity(i, patch); ctx.answer(patch.hotel.name); }}
+                    onSkip={() => notBooked(ctx, i)}
+                />
+            ),
+        });
+        add({
+            key: `address-${i}`,
+            group: 'stay',
+            when: () => city.homebaseType === 'custom',
+            bot: () =>
+                city.customKind === 'friends'
+                    ? "Want to add the address where you're staying? It's optional, but it helps me plan each day's route around it."
+                    : "Want to add your Airbnb's address? It's optional, but it helps me plan each day's route around it.",
+            render: (ctx) => (
+                <AddressAnswer
+                    initial={city.customAddress}
+                    onSend={(patch) => { ctx.patchCity(i, patch); ctx.answer(patch.customAddress); }}
+                    onSkip={() => { ctx.patchCity(i, { customAddress: '', customAddressStatus: 'idle', customCoords: null }); ctx.answer('Skip the address'); }}
+                    skipLabel="Skip"
+                />
+            ),
+        });
         add({
             key: `more-cities-${i}`,
             group: 'where',
@@ -191,7 +252,7 @@ export function buildQuestions(f) {
                         if (id === 'more') {
                             if (!ctx.f.cities[i + 1]) {
                                 ctx.update({
-                                    cities: [...ctx.f.cities, { name: '', checkIn: '', checkOut: '', homebaseType: null, hotel: { name: '', address: '' }, customAddress: '', hotelAddressStatus: 'idle', customAddressStatus: 'idle' }],
+                                    cities: [...ctx.f.cities, { name: '', checkIn: '', checkOut: '', homebaseType: null, customKind: null, hotel: { name: '', address: '' }, customAddress: '', hotelAddressStatus: 'idle', customAddressStatus: 'idle' }],
                                 });
                             }
                         } else {
@@ -244,77 +305,6 @@ export function buildQuestions(f) {
         ),
     });
 
-    // ---- Where you'll stay ----
-    f.cities.forEach((city, i) => {
-        add({
-            key: `stay-${i}`,
-            group: 'stay',
-            filled: (x) => !!x.cities[i]?.homebaseType,
-            bot: () => `Where are you staying in ${city.name}? 🏨 I'll plan each day's route around it.`,
-            render: (ctx) => (
-                <Choices
-                    label="Where you're staying"
-                    options={[['hotel', 'A hotel'], ['custom', 'Another address'], ['skip', 'Not booked yet']]}
-                    onPick={(id, text) => {
-                        ctx.patchCity(i, { homebaseType: id });
-                        ctx.forget((k) => k === `hotel-${i}` || k === `address-${i}`);
-                        ctx.answer(text);
-                    }}
-                />
-            ),
-        });
-        add({
-            key: `hotel-${i}`,
-            group: 'stay',
-            when: () => city.homebaseType === 'hotel',
-            // A hotel the AI trip planner was told about, found on the map
-            filled: (x) => !!(x.cities[i]?.hotel?.name && x.cities[i]?.hotel?.address && x.cities[i]?.hotelAddressStatus === 'valid'),
-            bot: () => (city.hotel?.name ? `Let's get ${city.hotel.name}'s address so I can plan around it.` : 'Which hotel?'),
-            render: (ctx) => (
-                <HotelAnswer
-                    city={city}
-                    country={ctx.f.country}
-                    onSend={(patch) => { ctx.patchCity(i, patch); ctx.answer(patch.hotel.name); }}
-                    onSkip={() => notBooked(ctx, i)}
-                />
-            ),
-        });
-        add({
-            key: `address-${i}`,
-            group: 'stay',
-            when: () => city.homebaseType === 'custom',
-            bot: () => "What's the address?",
-            render: (ctx) => (
-                <AddressAnswer
-                    initial={city.customAddress}
-                    onSend={(patch) => { ctx.patchCity(i, patch); ctx.answer(patch.customAddress); }}
-                    onSkip={() => notBooked(ctx, i)}
-                />
-            ),
-        });
-    });
-    const anySkipped = (x) => detailed(x) && x.cities.some((c) => c.homebaseType === 'skip');
-    add({
-        key: 'lodging',
-        group: 'stay',
-        when: anySkipped,
-        filled: (x) => has(x, 'lodgingType', 'areaVibe'),
-        bot: () => "Since you haven't booked everywhere yet, what are you looking for?",
-        render: (ctx) => (
-            <ComboAnswer
-                label="Lodging"
-                parts={[
-                    { id: 'lodgingType', label: 'Kind of place', kind: 'single', options: LODGING_TYPES, initial: ans(ctx.f, 'lodgingType') },
-                    { id: 'areaVibe', label: 'Area', kind: 'single', options: AREA_VIBES, initial: ans(ctx.f, 'areaVibe') },
-                ]}
-                onDone={(v) => {
-                    savePrefs(ctx, v);
-                    ctx.answer(summary([v.lodgingType && label(LODGING_TYPES, v.lodgingType), v.areaVibe && `${label(AREA_VIBES, v.areaVibe).toLowerCase()} area`]));
-                }}
-            />
-        ),
-    });
-
     // ---- Who's going & budget ----
     add({
         key: 'who',
@@ -347,9 +337,13 @@ export function buildQuestions(f) {
         group: 'group',
         when: detailed,
         filled: (x) => has(x, 'budget'),
-        bot: () => "What's your budget? A rough range is plenty 💸",
+        bot: (x) =>
+            allStaysBooked(x.cities)
+                ? "Your stays are sorted 🙌 What's your budget for the rest of the trip (food, activities, getting around)? A rough range is plenty 💸"
+                : "What's your budget? A rough range is plenty 💸",
         render: (ctx) => (
             <BudgetAnswer
+                parts={budgetParts(ctx.f)}
                 initial={ctx.f.preferences.budget.value}
                 initialCovers={ans(ctx.f, 'budgetCovers') || []}
                 onDone={(v, covers) => {
@@ -363,6 +357,28 @@ export function buildQuestions(f) {
             />
         ),
     });
+    const anySkipped = (x) => detailed(x) && x.cities.some((c) => c.homebaseType === 'skip');
+    add({
+        key: 'lodging',
+        group: 'group',
+        when: anySkipped,
+        filled: (x) => has(x, 'lodgingType', 'areaVibe'),
+        bot: () => "Since you haven't booked everywhere you're staying yet, what kind of place are you looking for?",
+        render: (ctx) => (
+            <ComboAnswer
+                label="Lodging"
+                parts={[
+                    { id: 'lodgingType', label: 'Kind of place', kind: 'single', options: LODGING_TYPES, initial: ans(ctx.f, 'lodgingType') },
+                    { id: 'areaVibe', label: 'Area', kind: 'single', options: AREA_VIBES, initial: ans(ctx.f, 'areaVibe') },
+                ]}
+                onDone={(v) => {
+                    savePrefs(ctx, v);
+                    ctx.answer(summary([v.lodgingType && label(LODGING_TYPES, v.lodgingType), v.areaVibe && `${label(AREA_VIBES, v.areaVibe).toLowerCase()} area`]));
+                }}
+            />
+        ),
+    });
+
     add({
         key: 'splurgeSave',
         group: 'group',
@@ -370,6 +386,7 @@ export function buildQuestions(f) {
         bot: () => 'Anything you want to splurge or save on?',
         render: (ctx) => (
             <SplurgeSaveAnswer
+                parts={budgetParts(ctx.f)}
                 initial={ctx.f.preferences.splurgeSave.value}
                 onDone={(v) => {
                     ctx.setPref('splurgeSave', v);

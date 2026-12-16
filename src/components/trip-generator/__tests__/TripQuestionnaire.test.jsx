@@ -70,10 +70,12 @@ describe("TripQuestionnaire chat", () => {
     const onComplete = setup();
     expect(screen.getByText(/I'm your TriptAi travel planner/)).toBeInTheDocument();
     startTrip(/in a hurry/);
+    // Where they're staying comes right after the city's dates
+    expect(screen.getByText(/Where are you staying in Tokyo/)).toBeInTheDocument();
+    tap("Not booked yet");
     tap("No, that's all");
     expect(screen.getByText(/flights booked/)).toBeInTheDocument();
     tap("Not yet");
-    tap("Not booked yet");
     pickStyle("Flexible", "Balanced");
 
     // Straight to the review: no detailed questions in a Quick plan
@@ -112,6 +114,7 @@ describe("TripQuestionnaire chat", () => {
   test("a second city gets its own name, dates and stay questions", () => {
     const onComplete = setup();
     startTrip(/in a hurry/);
+    tap("Not booked yet");
     tap("Add another city");
     expect(screen.getByText("Which city is next?")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("City name"), { target: { value: "Kyoto" } });
@@ -119,12 +122,10 @@ describe("TripQuestionnaire chat", () => {
     fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: "2030-04-04" } });
     fireEvent.change(screen.getByLabelText("Check-out"), { target: { value: "2030-04-07" } });
     tap("Send");
-    tap("No, that's all");
-    tap("Not yet");
-    expect(screen.getByText(/Where are you staying in Tokyo/)).toBeInTheDocument();
-    tap("Not booked yet");
     expect(screen.getByText(/Where are you staying in Kyoto/)).toBeInTheDocument();
     tap("Not booked yet");
+    tap("No, that's all");
+    tap("Not yet");
     pickStyle("Flexible", "Balanced");
     generate();
     expect(onComplete.mock.calls[0][0].cities.map((c) => c.name)).toEqual(["Tokyo", "Kyoto"]);
@@ -152,6 +153,8 @@ describe("TripQuestionnaire chat", () => {
     tap("Done");
     expect(screen.getByText("Couple · 3 adults · with a pet")).toBeInTheDocument();
     tap("No preference"); // budget
+    expect(screen.getByText(/what kind of place are you looking for/)).toBeInTheDocument();
+    tap("Skip these"); // lodging: the stay isn't booked yet
     tap("No preference"); // splurge or save
     generate();
     const { preferences } = onComplete.mock.calls[0][0];
@@ -167,6 +170,7 @@ describe("TripQuestionnaire chat", () => {
     tap("Skip these");
     expect(screen.getByRole("button", { name: "Change answer: No preference" })).toBeInTheDocument();
     tap("No preference");
+    tap("Skip these");
     tap("No preference");
     generate();
     const { preferences } = onComplete.mock.calls[0][0];
@@ -178,14 +182,59 @@ describe("TripQuestionnaire chat", () => {
   test("tapping an earlier answer asks it again", () => {
     const onComplete = setup();
     startTrip(/in a hurry/);
+    tap("Not booked yet");
     tap("No, that's all");
     tap("Not yet");
-    tap("Not booked yet");
     pickStyle("Flexible", "Balanced");
     fireEvent.click(screen.getByRole("button", { name: "Change answer: Flexible · Balanced" }));
     pickStyle("Night owl", "Adventure");
     generate();
     expect(onComplete.mock.calls[0][0].travelStyle).toBe("night_owl");
+  });
+
+  test("a hotel's name is enough, and an Airbnb's or friends' address is optional", () => {
+    const onComplete = setup();
+    startTrip(/in a hurry/);
+    expect(screen.getByRole("group", { name: "Where you're staying" })).toHaveTextContent("A hotelAn Airbnb or rentalFriends or familyNot booked yet");
+    tap("A hotel");
+    expect(screen.getByText("Which hotel in Tokyo? Search for it, or just type its name.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Hotel name"), { target: { value: "Hotel Gracery" } });
+    tap("Send");
+    tap("Add another city");
+    fireEvent.change(screen.getByLabelText("City name"), { target: { value: "Kyoto" } });
+    tap("Send");
+    fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: "2030-04-04" } });
+    fireEvent.change(screen.getByLabelText("Check-out"), { target: { value: "2030-04-07" } });
+    tap("Send");
+    tap("An Airbnb or rental");
+    expect(screen.getByText(/Want to add your Airbnb's address\? It's optional/)).toBeInTheDocument();
+    tap("Skip");
+    tap("No, that's all");
+    tap("Not yet");
+    pickStyle("Flexible", "Balanced");
+    // In the answers and on the review
+    expect(screen.getAllByText("Hotel Gracery")).toHaveLength(2);
+    expect(screen.getAllByText("An Airbnb or rental")).toHaveLength(2);
+    expect(screen.getByText("No address added")).toBeInTheDocument();
+    generate();
+    const [tokyo, kyoto] = onComplete.mock.calls[0][0].cities;
+    expect(tokyo).toMatchObject({ homebaseType: "hotel", hotel: { name: "Hotel Gracery", address: "" } });
+    expect(kyoto).toMatchObject({ homebaseType: "custom", customKind: "rental", customAddress: "" });
+  });
+
+  test("when every stay is booked, the budget leaves lodging out and no lodging questions are asked", () => {
+    const draft = oldDraft();
+    draft.cities[0] = { ...draft.cities[0], homebaseType: "custom", customKind: "friends", customAddress: "" };
+    setup(draft);
+    editCard("Who's going & budget");
+    tap("Skip these"); // who's going
+    expect(screen.getByText(/Your stays are sorted 🙌 What's your budget for the rest of the trip/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Lodging" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Food" })).toBeInTheDocument();
+    tap("No preference"); // budget
+    // Straight to splurge or save (no lodging question), also without lodging
+    expect(screen.getByText("Anything you want to splurge or save on?")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Lodging" })).toBeNull();
   });
 
   test("interests cycle through some, a lot and must, and profile needs are mentioned", () => {
@@ -244,8 +293,9 @@ describe("TripQuestionnaire typing to the AI", () => {
     expect(body.remaining.slice(0, 2)).toEqual(["plan", "country"]);
     expect(body.recent).toEqual([{ role: "assistant", text: expect.stringMatching(/Do you already know where/) }]);
 
-    // Country, Tokyo and its dates are in: next is whether there are more cities
-    expect(screen.getByText("Are you visiting any other cities on this trip?")).toBeInTheDocument();
+    // Country, Tokyo and its dates are in: next is where they're staying there
+    expect(screen.getByText(/Where are you staying in Tokyo/)).toBeInTheDocument();
+    tap("Not booked yet");
     tap("No, that's all");
     // A detailed plan (typing counts as one): its travel-day details come next
     expect(screen.getByText(/details about your travel days/)).toBeInTheDocument();
@@ -296,7 +346,7 @@ describe("TripQuestionnaire typing to the AI", () => {
     expect(await screen.findByText(/today's limit/)).toBeInTheDocument();
     expect(screen.getByLabelText("Message your trip planner")).toBeDisabled();
     startTrip(/in a hurry/);
-    expect(screen.getByText("Are you visiting any other cities on this trip?")).toBeInTheDocument();
+    expect(screen.getByText(/Where are you staying in Tokyo/)).toBeInTheDocument();
   });
 
   test("when sending fails, the message goes back in the box to try again", async () => {
@@ -308,18 +358,19 @@ describe("TripQuestionnaire typing to the AI", () => {
     expect(screen.queryByText("Japan please", { selector: "div" })).not.toBeInTheDocument();
   });
 
-  test("a hotel picked in the chat with its address found skips the hotel questions; without one, it's asked for", async () => {
+  test("a hotel named in the chat skips the hotel questions", async () => {
     const tokyo = (hotel) => ({ cities: [{ name: "Tokyo", check_in: null, check_out: null, stay: null, ...hotel }] });
     sendIntakeTurn
       .mockResolvedValueOnce(reply({ reply: "Park Hyatt Tokyo is a classic.", updates: tokyo({ hotel: "Park Hyatt Tokyo", hotel_address: "3-7-1-2 Nishi-Shinjuku, Tokyo", hotel_coords: [35.685, 139.691] }) }));
     const onComplete = setup();
     startTrip(/in a hurry/);
-    tap("No, that's all");
-    tap("Not yet");
     expect(screen.getByText(/Where are you staying in Tokyo/)).toBeInTheDocument();
     type("Let's do the Park Hyatt Tokyo");
     expect(await screen.findByText("Park Hyatt Tokyo is a classic.")).toBeInTheDocument();
-    // Straight on to the travel style
+    // Straight on: nothing more about the hotel
+    expect(screen.getByText("Are you visiting any other cities on this trip?")).toBeInTheDocument();
+    tap("No, that's all");
+    tap("Not yet");
     pickStyle("Flexible", "Balanced");
     generate();
     expect(onComplete.mock.calls[0][0].cities[0]).toMatchObject({
@@ -329,22 +380,63 @@ describe("TripQuestionnaire typing to the AI", () => {
     });
   });
 
-  test("a hotel without an address can be found with search, or left as not booked yet", async () => {
+  test("a hotel named in the chat that isn't on the map is still fine without its address", async () => {
     sendIntakeTurn.mockResolvedValueOnce(reply({ reply: "Nice choice!", updates: { cities: [{ name: "Tokyo", check_in: null, check_out: null, stay: null, hotel: "Hotel Nowhere" }] } }));
     const onComplete = setup();
     startTrip(/in a hurry/);
-    tap("No, that's all");
-    tap("Not yet");
     type("We're at Hotel Nowhere");
     expect(await screen.findByText("Nice choice!")).toBeInTheDocument();
-    expect(screen.getByText("Let's get Hotel Nowhere's address so I can plan around it.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Hotel name")).toHaveValue("Hotel Nowhere");
-    expect(screen.getByText(/Don't know the address\? Tap Search hotels/)).toBeInTheDocument();
-
-    tap("Not booked yet");
+    expect(screen.queryByLabelText("Hotel address")).toBeNull();
+    tap("No, that's all");
+    tap("Not yet");
     pickStyle("Flexible", "Balanced");
     generate();
-    expect(onComplete.mock.calls[0][0].cities[0]).toMatchObject({ homebaseType: "skip", hotel: { name: "", address: "" } });
+    expect(onComplete.mock.calls[0][0].cities[0]).toMatchObject({ homebaseType: "hotel", hotel: { name: "Hotel Nowhere", address: "" } });
+  });
+
+  test("hotel ideas show as cards with links, and choosing one sets the stay", async () => {
+    const idea = (name, extra = {}) => ({
+      name,
+      city: "Tokyo",
+      address: "",
+      coords: null,
+      website: null,
+      mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}`,
+      infoUrl: `https://www.google.com/search?q=${encodeURIComponent(name)}`,
+      ...extra,
+    });
+    sendIntakeTurn.mockResolvedValueOnce(reply({
+      reply: "Two central picks:",
+      hotelIdeas: [
+        idea("Park Hyatt Tokyo", { address: "3-7-1-2 Nishi-Shinjuku, Tokyo", coords: [35.685, 139.691], website: "https://www.hyatt.com/park-hyatt-tokyo" }),
+        idea("Hotel Gracery Shinjuku"),
+      ],
+    }));
+    const onComplete = setup();
+    startTrip(/in a hurry/);
+    type("Any hotel ideas near the sights?");
+    expect(await screen.findByText("Two central picks:")).toBeInTheDocument();
+
+    const cards = screen.getByRole("group", { name: "Hotel ideas" });
+    expect(within(cards).getByText("3-7-1-2 Nishi-Shinjuku, Tokyo")).toBeInTheDocument();
+    expect(within(cards).getByRole("link", { name: "Website" })).toHaveAttribute("href", "https://www.hyatt.com/park-hyatt-tokyo");
+    expect(within(cards).getAllByRole("link", { name: "Google Maps" })).toHaveLength(2);
+    // No website on the map: a search instead
+    expect(within(cards).getByRole("link", { name: "More info" })).toHaveAttribute("href", "https://www.google.com/search?q=Hotel%20Gracery%20Shinjuku");
+
+    tap("Choose Park Hyatt Tokyo");
+    expect(screen.getByText("Let's go with Park Hyatt Tokyo")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose Park Hyatt Tokyo" })).toHaveTextContent("Chosen");
+    expect(screen.getByText("Are you visiting any other cities on this trip?")).toBeInTheDocument();
+    tap("No, that's all");
+    tap("Not yet");
+    pickStyle("Flexible", "Balanced");
+    generate();
+    expect(onComplete.mock.calls[0][0].cities[0]).toMatchObject({
+      homebaseType: "hotel",
+      hotel: { name: "Park Hyatt Tokyo", address: "3-7-1-2 Nishi-Shinjuku, Tokyo", coords: [35.685, 139.691] },
+      hotelAddressStatus: "valid",
+    });
   });
 
   test("picking a country or city gets a short comment before the next question", async () => {

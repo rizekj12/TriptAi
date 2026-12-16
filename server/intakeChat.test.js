@@ -62,6 +62,7 @@ describe("POST /api/intake/chats/:chatId/turns", () => {
     expect(res.body).toEqual({
       reply: "Japan, lovely! Which city first?",
       choices: [],
+      hotelIdeas: [],
       updates: { country: "Japan" },
       changed: ["country"],
       onTopic: true,
@@ -171,10 +172,40 @@ describe("POST /api/intake/chats/:chatId/turns", () => {
     expect(found.body.updates.cities[0]).toMatchObject({ hotel: "Park Hyatt Tokyo", hotel_address: "3-7-1-2 Nishi-Shinjuku, Tokyo, Japan", hotel_coords: [35.685, 139.691] });
     expect(found.body.changed).toEqual(["cities"]);
 
+    // Not on the map: the name is enough
     intakeReply.mockResolvedValueOnce(answer({ reply: "Lovely!", updates: { cities: [tokyo("Hotel Nowhere")] } }));
     const missing = await send({ formData });
-    expect(missing.body.reply).toBe("Lovely! I couldn't find Hotel Nowhere on the map, so tap Search hotels below to pick it and its address.");
+    expect(missing.body.reply).toBe("Lovely!");
     expect(missing.body.updates.cities[0].hotel_address).toBeUndefined();
+    expect(missing.body.changed).toEqual(["cities"]);
+  });
+
+  test("hotels the AI suggests come as cards with their address and links built by the server", async () => {
+    locateHotel.mockReset().mockImplementation(async ({ name, website }) =>
+      name === "Park Hyatt Tokyo" ? { address: "3-7-1-2 Nishi-Shinjuku, Tokyo", coords: [35.685, 139.691], website: website ? "https://www.hyatt.com/park-hyatt-tokyo" : undefined } : null
+    );
+    intakeReply.mockResolvedValueOnce(answer({ reply: "Two classics:", hotelIdeas: { city: "tokyo", names: ["Park Hyatt Tokyo", "Hotel Nowhere"] } }));
+    const res = await send({ formData: { ...form(), country: "Japan", cities: [{ ...blankCity, name: "Tokyo" }] } });
+    expect(res.body.hotelIdeas).toEqual([
+      {
+        name: "Park Hyatt Tokyo",
+        city: "Tokyo",
+        address: "3-7-1-2 Nishi-Shinjuku, Tokyo",
+        coords: [35.685, 139.691],
+        website: "https://www.hyatt.com/park-hyatt-tokyo",
+        mapsUrl: "https://www.google.com/maps/search/?api=1&query=Park%20Hyatt%20Tokyo%2C%203-7-1-2%20Nishi-Shinjuku%2C%20Tokyo",
+        infoUrl: "https://www.google.com/search?q=Park%20Hyatt%20Tokyo%20Tokyo%20Japan",
+      },
+      {
+        name: "Hotel Nowhere",
+        city: "Tokyo",
+        address: "",
+        coords: null,
+        website: null,
+        mapsUrl: "https://www.google.com/maps/search/?api=1&query=Hotel%20Nowhere%2C%20Tokyo%2C%20Japan",
+        infoUrl: "https://www.google.com/search?q=Hotel%20Nowhere%20Tokyo%20Japan",
+      },
+    ]);
   });
 });
 

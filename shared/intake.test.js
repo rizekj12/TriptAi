@@ -82,13 +82,22 @@ describe("applyIntakeUpdates", () => {
       hotelAddressStatus: "valid",
     });
 
-    // Not on the map: the name only, and the address is asked for
+    // Not on the map: the name only (enough to plan with)
     const named = apply({ cities: [city({ hotel: "Hotel Nowhere" })] }, f);
     expect(named.formData.cities[0]).toMatchObject({ homebaseType: "hotel", hotel: { name: "Hotel Nowhere", address: "" }, hotelAddressStatus: "idle" });
 
     // The same hotel again keeps what's known
     const again = apply({ cities: [city({ hotel: "park hyatt tokyo" })] }, found.formData);
     expect(again.changed).toEqual([]);
+  });
+
+  test("an Airbnb or friends' place is a custom stay of that kind", () => {
+    const f = form({ country: "Japan", cities: [{ ...blankCity, name: "Tokyo" }] });
+    const city = (stay) => ({ name: "Tokyo", check_in: null, check_out: null, stay, hotel: null });
+    expect(apply({ cities: [city("rental")] }, f).formData.cities[0]).toMatchObject({ homebaseType: "custom", customKind: "rental" });
+    const friends = apply({ cities: [city("friends")] }, f).formData;
+    expect(friends.cities[0]).toMatchObject({ homebaseType: "custom", customKind: "friends" });
+    expect(apply({ cities: [city("skip")] }, friends).formData.cities[0]).toMatchObject({ homebaseType: "skip", customKind: null });
   });
 
   test("no cities without a country, and nothing changes for nulls", () => {
@@ -115,7 +124,7 @@ test("describeTrip lists only what's known", () => {
   const { formData } = apply({ country: "Japan", cities: [{ name: "Tokyo", check_in: "2027-04-01", check_out: "2027-04-05", stay: "skip" }], group_type: "solo" });
   const text = describeTrip(formData);
   expect(text).toContain("Country: Japan");
-  expect(text).toContain("City 1: Tokyo, 2027-04-01 to 2027-04-05, lodging not booked");
+  expect(text).toContain("City 1: Tokyo, 2027-04-01 to 2027-04-05, staying: Not booked yet");
   expect(text).toContain("Group: Solo");
   expect(text).not.toContain("No preference");
 });

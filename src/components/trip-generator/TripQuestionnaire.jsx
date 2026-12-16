@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Sparkles, Loader2, Home, Pencil, ArrowUp } from 'lucide-react';
+import { Sparkles, Loader2, Home, Pencil, ArrowUp, MapPin, Globe, Map as MapIcon, Check } from 'lucide-react';
 
 import ReviewStep from './ReviewStep';
 import { buildQuestions, GROUP_TITLES, perCity } from './chatQuestions';
@@ -16,6 +16,7 @@ import { DIETARY_NEEDS, MOBILITY_AND_ACCESS_NEEDS } from '../../../shared/access
 const blankCity = () => ({
     name: '', checkIn: '', checkOut: '',
     homebaseType: null,
+    customKind: null,
     hotel: { name: '', address: '' },
     customAddress: '',
     hotelAddressStatus: 'idle',
@@ -40,8 +41,9 @@ function isComplete(f) {
     const cities = f.cities || [];
     const citiesOk = cities.length > 0 && cities.every((c) => {
         if (!c.name || !c.checkIn || !c.checkOut || c.checkOut <= c.checkIn) return false;
-        if (c.homebaseType === 'hotel') return !!(c.hotel?.name && c.hotel?.address && c.hotelAddressStatus === 'valid');
-        if (c.homebaseType === 'custom') return !!c.customAddress && c.customAddressStatus === 'valid';
+        // Addresses are optional, but one that's given has been checked
+        if (c.homebaseType === 'hotel') return !!c.hotel?.name && (!c.hotel.address || c.hotelAddressStatus === 'valid');
+        if (c.homebaseType === 'custom') return !c.customAddress || c.customAddressStatus === 'valid';
         return c.homebaseType === 'skip';
     });
     return !!f.country && citiesOk && isAllowedTripLength(tripLengthDays(cities)) && !!f.travelStyle && !!f.vacationType;
@@ -103,6 +105,7 @@ const localToday = () => {
 const toRecent = (entries) =>
     entries.flatMap((e) => {
         if (e.type === 'note' || e.type === 'ai') return [{ role: 'assistant', text: e.text }];
+        if (e.type === 'typed') return [{ role: 'user', text: e.text }];
         if (e.type === 'qa') return [...(e.bot ? [{ role: 'assistant', text: e.bot }] : []), { role: 'user', text: e.user }];
         return [];
     });
@@ -144,6 +147,46 @@ function Composer({ value, onChange, onSend, disabled, placeholder, status }) {
                 <p className="pt-1 text-right text-xs text-slate-400">{`${value.length}/${MAX_CHAT_TEXT}`}</p>
             )}
         </form>
+    );
+}
+
+// A hotel the AI suggested: its address, links to look it up, and a button to choose it
+function HotelIdea({ idea, chosen, onChoose, disabled }) {
+    const link = 'inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-sm font-semibold text-[#2b4142] transition hover:bg-slate-50';
+    return (
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
+            <p className="font-semibold text-slate-900">{idea.name}</p>
+            {idea.address && (
+                <p className="mt-0.5 flex gap-1.5 text-sm text-slate-600">
+                    <MapPin size={14} className="mt-0.5 flex-none" aria-hidden="true" />
+                    {idea.address}
+                </p>
+            )}
+            <div className="mt-2.5 flex flex-wrap gap-2">
+                {idea.website && (
+                    <a href={idea.website} target="_blank" rel="noopener noreferrer" className={link}>
+                        <Globe size={14} aria-hidden="true" /> Website
+                    </a>
+                )}
+                <a href={idea.mapsUrl} target="_blank" rel="noopener noreferrer" className={link}>
+                    <MapIcon size={14} aria-hidden="true" /> Google Maps
+                </a>
+                {!idea.website && (
+                    <a href={idea.infoUrl} target="_blank" rel="noopener noreferrer" className={link}>
+                        <Globe size={14} aria-hidden="true" /> More info
+                    </a>
+                )}
+                <button
+                    type="button"
+                    onClick={onChoose}
+                    disabled={disabled || chosen}
+                    aria-label={`Choose ${idea.name}`}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#2b4142] px-3.5 text-sm font-semibold text-white transition hover:bg-[#44605e] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                    {chosen ? <><Check size={14} aria-hidden="true" /> Chosen</> : 'Choose this hotel'}
+                </button>
+            </div>
+        </div>
     );
 }
 
@@ -278,6 +321,29 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
         },
     };
 
+    // A hotel chosen from the AI's ideas: it's that city's stay, with the address found on the map
+    const chooseHotel = (idea) => {
+        const i = formData.cities.findIndex((c) => c.name && c.name.toLowerCase() === idea.city.toLowerCase());
+        if (i < 0) return;
+        setFormData((prev) => ({
+            ...prev,
+            cities: prev.cities.map((c, j) => (j === i
+                ? {
+                    ...c,
+                    homebaseType: 'hotel',
+                    customKind: null,
+                    customAddress: '',
+                    customAddressStatus: 'idle',
+                    hotel: { name: idea.name, address: idea.address || '', ...(idea.coords ? { coords: idea.coords } : {}) },
+                    hotelAddressStatus: idea.address ? 'valid' : 'idle',
+                }
+                : c)),
+        }));
+        setAnswered((prev) => new Set(prev).add(`stay-${i}`).add(`hotel-${i}`));
+        setLog((prev) => [...prev, { type: 'typed', text: `Let's go with ${idea.name}` }]);
+        setBlocked((b) => (b === 'paused' ? null : b));
+    };
+
     // The traveler typed a message: the AI answers it and fills in what it understood
     const sendMessage = async (raw) => {
         const text = raw.trim().slice(0, MAX_CHAT_TEXT);
@@ -311,7 +377,7 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
                 for (const q of buildQuestions(next)) if (q.filled?.(next)) done.add(q.key);
                 return done;
             });
-            setLog((prev) => [...prev, { type: 'ai', text: res.reply, choices: res.choices || [], key: askedKey }]);
+            setLog((prev) => [...prev, { type: 'ai', text: res.reply, choices: res.choices || [], hotelIdeas: res.hotelIdeas || [], key: askedKey }]);
             sentUpTo.current = logBefore + sent.length + 1;
             setTurnsLeft(res.wrapUp ? res.turnsLeft : null);
             if (res.paused) setBlocked('paused');
@@ -443,6 +509,19 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
                             <React.Fragment key={i}>
                                 <BotBubble>{entry.text}</BotBubble>
                                 {/* Suggestions from the AI (e.g. destinations): tapping one sends it */}
+                                {entry.hotelIdeas?.length > 0 && (
+                                    <div role="group" aria-label="Hotel ideas" className="space-y-2 pl-10">
+                                        {entry.hotelIdeas.map((idea) => (
+                                            <HotelIdea
+                                                key={idea.name}
+                                                idea={idea}
+                                                chosen={formData.cities.some((c) => c.homebaseType === 'hotel' && c.hotel?.name === idea.name && c.name.toLowerCase() === idea.city.toLowerCase())}
+                                                disabled={typing || isGenerating || !formData.cities.some((c) => c.name.toLowerCase() === idea.city.toLowerCase())}
+                                                onChoose={() => chooseHotel(idea)}
+                                            />
+                                        ))}
+                                    </div>
+                                )}
                                 {i === log.length - 1 && !typing && !blocked && entry.choices.length > 0 && (
                                     <div className="pl-10">
                                         <Choices label="Suggestions" options={entry.choices.map((c) => [c, c])} onPick={(c) => sendMessage(c)} />

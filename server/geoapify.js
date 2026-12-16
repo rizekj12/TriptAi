@@ -1,3 +1,4 @@
+import { homebaseName } from "../shared/stays.js";
 import { placePhoto } from "./placePhotos.js";
 // Geoapify geocoding helpers (https://apidocs.geoapify.com/docs/geocoding/)
 const GEOCODE_URL = "https://api.geoapify.com/v1/geocode/search";
@@ -117,7 +118,7 @@ export async function locateHomebase(cityForm, apiKey, { country } = {}) {
   const { homebaseType, hotel, customAddress, customCoords, name: cityName } = cityForm || {};
   if (homebaseType !== "hotel" && homebaseType !== "custom") return null;
   const isHotel = homebaseType === "hotel";
-  const homebase = (coords) => ({ type: homebaseType, name: isHotel ? hotel?.name || "Your hotel" : "Your homebase", coords });
+  const homebase = (coords) => ({ type: homebaseType, name: homebaseName(cityForm), coords });
 
   const saved = isHotel ? hotel?.coords : customCoords;
   if (validCoords(saved)) return homebase(saved);
@@ -254,6 +255,18 @@ const webUrl = (w) => {
     return null;
   }
 };
+// A hotel's website from the map (the hotel at `coords` called `name`), or null
+export async function hotelWebsite({ name, coords }, apiKey) {
+  const [lat, lon] = coords;
+  const url =
+    `https://api.geoapify.com/v2/places?categories=accommodation` +
+    `&filter=circle:${lon},${lat},100&bias=proximity:${lon},${lat}&limit=10&apiKey=${apiKey}`;
+  const data = await rateLimitedFetchJson(url);
+  const names = (p) => [p.name, p.name_international?.en, p.datasource?.raw?.["name:en"]].filter(Boolean);
+  const p = (data.features || []).map((f) => f.properties || {}).find((x) => names(x).some((n) => sameName(name, n)));
+  return webUrl(p?.website || p?.contact?.website || p?.datasource?.raw?.website);
+}
+
 export async function foodPlaceDetails({ name, coords }, apiKey) {
   const [lat, lon] = coords;
   const url =

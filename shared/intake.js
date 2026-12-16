@@ -7,6 +7,7 @@
 // anything into a trip that the questionnaire's own controls couldn't.
 import { COUNTRIES, DESTINATION_ALIASES } from "../src/data/countriesAndCities.js";
 import { tripLengthDays, MAX_TRIP_DAYS } from "./tripLength.js";
+import { staySummary } from "./stays.js";
 import {
   normalizePreferences, answered, preferenceSummary, PLAN_DETAIL, GROUP_TYPES, CURRENCIES, INTERESTS, DINING_STYLES,
   LODGING_TYPES, AREA_VIBES, TRANSPORT_MODES, LANGUAGE_COMFORT, OCCASIONS, WEATHER,
@@ -24,6 +25,9 @@ export const MAX_CITIES = 6;
 export const TRAVEL_STYLE_IDS = ["early_bird", "night_owl", "flexible"];
 export const VACATION_TYPE_IDS = ["relaxation", "adventure", "constant", "balanced"];
 const HOMEBASE_TYPES = ["hotel", "custom", "skip"];
+// What Claude can say about a stay: a custom place is an Airbnb/rental or friends/family
+const STAYS = ["hotel", "rental", "friends", "skip"];
+export const MAX_HOTEL_IDEAS = 3;
 
 const ids = (list) => list.map(([id]) => id);
 const str = { type: "string" };
@@ -42,7 +46,7 @@ export const INTAKE_RESPONSE_SCHEMA = obj({
   updates: obj({
     plan_detail: pick(PLAN_DETAIL),
     country: str,
-    cities: list(obj({ name: str, check_in: str, check_out: str, stay: pick(HOMEBASE_TYPES), hotel: str })),
+    cities: list(obj({ name: str, check_in: str, check_out: str, stay: pick(STAYS), hotel: str })),
     travel_style: pick(TRAVEL_STYLE_IDS),
     vacation_type: pick(VACATION_TYPE_IDS),
     group_type: pick(ids(GROUP_TYPES)),
@@ -73,6 +77,8 @@ export const INTAKE_RESPONSE_SCHEMA = obj({
   on_topic: { type: "boolean" },
   reply: str,
   choices: list(str),
+  // Hotels suggested in this reply: the app shows each with its address and links, to choose
+  hotel_ideas: obj({ city: str, names: list(str) }),
 });
 
 // Claude's `updates` with "not given" values ("", 0, [], all-zero travelers or budget) as
@@ -191,10 +197,14 @@ export function applyIntakeUpdates(formData, updates, { today } = {}) {
         // server looks the hotel up on the map and adds hotel_address and hotel_coords when found.
         const hotelName = cleanText(c.hotel, 120);
         if (hotelName) c.stay = "hotel";
-        if (HOMEBASE_TYPES.includes(c.stay) && c.stay !== city.homebaseType) {
-          city.homebaseType = c.stay;
-          if (c.stay !== "hotel") Object.assign(city, { hotel: { name: "", address: "" }, hotelAddressStatus: "idle" });
-          if (c.stay !== "custom") Object.assign(city, { customAddress: "", customAddressStatus: "idle" });
+        // An Airbnb/rental or friends/family is a custom place of that kind
+        const customKind = c.stay === "rental" || c.stay === "friends" ? c.stay : null;
+        const type = customKind ? "custom" : c.stay;
+        if (HOMEBASE_TYPES.includes(type) && (type !== city.homebaseType || (customKind && customKind !== city.customKind))) {
+          city.homebaseType = type;
+          if (type !== "hotel") Object.assign(city, { hotel: { name: "", address: "" }, hotelAddressStatus: "idle" });
+          if (type !== "custom") Object.assign(city, { customAddress: "", customAddressStatus: "idle", customKind: null });
+          else city.customKind = customKind;
         }
         if (hotelName) {
           const sameHotel = city.hotel?.name?.toLowerCase() === hotelName.toLowerCase();
@@ -272,10 +282,10 @@ export function questionTopic(key, formData = {}) {
     "more-cities": `whether they're visiting another city after ${city}`,
     timing: "their arrival time on day 1, departure time on the last day, and where they're coming from",
     flights: "whether their flights are booked (they can add them with the form below)",
-    stay: `where they're staying in ${city}: a hotel, another address, or not booked yet`,
-    hotel: `which hotel in ${city} (they can name it, or search for it below; the app finds the address, and "Not booked yet" is fine too)`,
-    address: `the address they're staying at in ${city} (they enter it below, or choose "Not booked yet")`,
-    lodging: "what kind of place and area they'd like to stay in",
+    stay: `where they're staying in ${city}: a hotel, an Airbnb or rental, with friends or family, or not booked yet`,
+    hotel: `which hotel in ${city} (they can name it or search for it below; the address is optional, and "Not booked yet" is fine too)`,
+    address: `the address of the place they're staying at in ${city} (optional: they can skip it)`,
+    lodging: "what kind of place and area they'd like to stay in, for the cities they haven't booked yet",
     who: "who's going: the kind of group, how many travelers and their ages, and any pets",
     budget: "their budget (a rough range, total or per day)",
     splurgeSave: "anything they want to splurge or save on",
@@ -300,7 +310,7 @@ export function describeTrip(formData = {}) {
   (formData.cities || []).forEach((c, i) => {
     if (!c?.name) return;
     const dates = c.checkIn && c.checkOut ? `, ${c.checkIn} to ${c.checkOut}` : c.checkIn ? `, from ${c.checkIn} (check-out not set)` : ", dates not set";
-    const stay = { hotel: c.hotel?.name ? `staying at ${c.hotel.name}` : "staying at a hotel", custom: "staying at their own address", skip: "lodging not booked" }[c.homebaseType];
+    const stay = c.homebaseType ? `staying: ${staySummary(c)}` : "";
     lines.push(`City ${i + 1}: ${c.name}${dates}${stay ? `, ${stay}` : ""}`);
   });
   if (formData.travelStyle) lines.push(`Travel style: ${formData.travelStyle}`);

@@ -221,18 +221,24 @@ export function HotelAnswer({ city, country, onSend, onSkip }) {
     const [searching, setSearching] = useState(false);
     const [verified, setVerified] = useState(city.hotelAddressStatus === 'valid' ? city.hotel.address : null);
     const [status, setStatus, check] = useAddressCheck();
-    const ready = hotel.name.trim() && hotel.address.trim() && status !== 'checking';
+    // The name is enough (the itinerary finds the hotel on the map); an address is checked
+    const ready = hotel.name.trim() && status !== 'checking';
 
     const send = async (e) => {
         e.preventDefault();
         if (!ready) return;
+        const address = hotel.address.trim();
+        if (!address) {
+            onSend({ hotel: { ...hotel, name: hotel.name.trim(), address: '', coords: null }, hotelAddressStatus: 'idle' });
+            return;
+        }
         let coords = hotel.coords ?? null;
         if (verified !== hotel.address) {
             const result = await check(hotel.address);
             if (!result) return;
             coords = result.coords;
         }
-        onSend({ hotel: { ...hotel, coords }, hotelAddressStatus: 'valid' });
+        onSend({ hotel: { ...hotel, name: hotel.name.trim(), coords }, hotelAddressStatus: 'valid' });
     };
 
     return (
@@ -249,7 +255,7 @@ export function HotelAnswer({ city, country, onSend, onSkip }) {
                 <input
                     value={hotel.address}
                     onChange={(e) => { setHotel({ ...hotel, address: e.target.value, coords: null }); setStatus('idle'); }}
-                    placeholder="Hotel address"
+                    placeholder="Hotel address (optional)"
                     aria-label="Hotel address"
                     className={fieldClass}
                 />
@@ -260,9 +266,6 @@ export function HotelAnswer({ city, country, onSend, onSkip }) {
                     aria-label="Confirmation code"
                     className={`${fieldClass} font-mono uppercase placeholder:normal-case placeholder:font-sans`}
                 />
-                {hotel.name.trim() && !hotel.address.trim() && (
-                    <p className="text-sm text-slate-500">Don't know the address? Tap Search hotels above to find {hotel.name.trim()} and fill it in.</p>
-                )}
                 <AddressStatus status={status} />
                 <Actions>
                     {onSkip && <SkipButton onClick={onSkip}>Not booked yet</SkipButton>}
@@ -287,7 +290,7 @@ export function HotelAnswer({ city, country, onSend, onSkip }) {
 }
 
 // Their own place (an Airbnb, a friend's flat...)
-export function AddressAnswer({ initial, onSend, onSkip }) {
+export function AddressAnswer({ initial, onSend, onSkip, skipLabel = 'Not booked yet' }) {
     const [address, setAddress] = useState(initial || '');
     const [status, setStatus, check] = useAddressCheck();
     const ready = address.trim() && status !== 'checking';
@@ -303,7 +306,7 @@ export function AddressAnswer({ initial, onSend, onSkip }) {
                 <input value={address} onChange={(e) => { setAddress(e.target.value); setStatus('idle'); }} placeholder="e.g. 123 Main St, Tokyo" aria-label="Address" className={fieldClass} />
                 <AddressStatus status={status} />
                 <Actions>
-                    {onSkip && <SkipButton onClick={onSkip}>Not booked yet</SkipButton>}
+                    {onSkip && <SkipButton onClick={onSkip}>{skipLabel}</SkipButton>}
                     <SendButton disabled={!ready} />
                 </Actions>
             </AnswerCard>
@@ -361,9 +364,10 @@ export function FlightsAnswer({ initial = [], onDone }) {
 }
 
 // The budget, and (optionally) what it covers
-export function BudgetAnswer({ initial, initialCovers = [], onDone, onSkip }) {
+// `parts`: what a budget can cover (without lodging when every stay is booked)
+export function BudgetAnswer({ initial, initialCovers = [], onDone, onSkip, parts = BUDGET_PARTS }) {
     const [value, setValue] = useState(initial);
-    const [covers, setCovers] = useState(initialCovers);
+    const [covers, setCovers] = useState(initialCovers.filter((id) => parts.some(([p]) => p === id)));
     const toggleCover = (id) => setCovers((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
     const backwards = value.min !== '' && value.max !== '' && Number(value.min) > Number(value.max);
     const ready = (value.min !== '' || value.max !== '') && !backwards;
@@ -405,7 +409,7 @@ export function BudgetAnswer({ initial, initialCovers = [], onDone, onSkip }) {
                     What does it cover?<span className="ml-1.5 text-xs font-normal text-slate-400">optional</span>
                 </p>
                 <div className="flex flex-wrap gap-2">
-                    {BUDGET_PARTS.map(([id, text]) => (
+                    {parts.map(([id, text]) => (
                         <button key={id} type="button" aria-pressed={covers.includes(id)} onClick={() => toggleCover(id)} className={chipClass(covers.includes(id))}>
                             {text}
                         </button>
@@ -420,8 +424,9 @@ export function BudgetAnswer({ initial, initialCovers = [], onDone, onSkip }) {
     );
 }
 
-export function SplurgeSaveAnswer({ initial, onDone, onSkip }) {
-    const [value, setValue] = useState(initial);
+export function SplurgeSaveAnswer({ initial, onDone, onSkip, parts = BUDGET_PARTS }) {
+    const only = (ids) => ids.filter((id) => parts.some(([p]) => p === id));
+    const [value, setValue] = useState({ ...initial, splurge: only(initial.splurge), save: only(initial.save) });
     const toggle = (side, other, id) => {
         const list = value[side].includes(id) ? value[side].filter((x) => x !== id) : [...value[side], id];
         setValue({ ...value, [side]: list, [other]: value[other].filter((x) => x !== id) });
@@ -430,7 +435,7 @@ export function SplurgeSaveAnswer({ initial, onDone, onSkip }) {
         <div>
             <p className="mb-1.5 text-xs font-semibold text-slate-600">{title}</p>
             <div role="group" aria-label={title} className="flex flex-wrap gap-2">
-                {BUDGET_PARTS.map(([id, text]) => (
+                {parts.map(([id, text]) => (
                     <button key={id} type="button" aria-pressed={value[side].includes(id)} onClick={() => toggle(side, other, id)} className={chipClass(value[side].includes(id))}>
                         {text}
                     </button>

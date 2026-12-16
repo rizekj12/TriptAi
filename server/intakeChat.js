@@ -9,7 +9,8 @@
 //   POST /api/intake/chats/:chatId/turns   the traveler typed a message
 //        body: { text, formData, remaining: [question keys, in order], recent: [what was asked
 //                and tapped since the last typed message: { role, text, kind: "bot" | "tapped" }] }
-//        → { reply, choices, updates, changed, onTopic, paused, turnsLeft, wrapUp }
+//        → { reply, choices, hotelIdeas, updates, changed, onTopic, paused, turnsLeft, wrapUp }
+//        hotelIdeas: hotels Claude suggested, with their address and links, to choose from
 //        `updates` are the trip details Claude understood; the browser applies them to its form
 //        with applyIntakeUpdates() (shared/intake.js), which checks each one, as the server did
 //        to work out `changed`.
@@ -30,7 +31,7 @@ import { intakeReply as defaultIntakeReply, pickComment as defaultPickComment } 
 import { createUsageTracker } from "./usage.js";
 import { logger } from "./logger.js";
 import { publicMessage } from "./errors.js";
-import { geocodeCity, geocodePlace } from "./geoapify.js";
+import { geocodeCity, geocodePlace, hotelWebsite } from "./geoapify.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RECENT = 30; // entries of `recent` taken per turn
@@ -49,13 +50,40 @@ const PROBLEM_NOTES = {
   bad_dates: "The check-out date needs to be after check-in, so I haven't saved those dates.",
   unknown_country: "I couldn't find that destination in our list, so please pick the country below.",
 };
-const hotelNotFound = (name) => `I couldn't find ${name} on the map, so tap Search hotels below to pick it and its address.`;
 
-// A hotel's address and coordinates from the map: { address, coords } or null
-async function defaultLocateHotel({ name, city, country }, apiKey) {
+
+// A hotel's address and coordinates from the map: { address, coords } or null. With `website`,
+// its website too, when the map has one.
+async function defaultLocateHotel({ name, city, country, website = false }, apiKey) {
   if (!apiKey) return null;
   const center = await geocodeCity(city, country, apiKey);
-  return center ? geocodePlace({ name, city, country }, center, apiKey) : null;
+  const found = center ? await geocodePlace({ name, city, country }, center, apiKey) : null;
+  if (!found || !website) return found;
+  return { ...found, website: await hotelWebsite({ name, coords: found.coords }, apiKey).catch(() => null) };
+}
+
+// The hotels Claude suggested, as cards to choose from: { name, city, address, coords, website,
+// mapsUrl, infoUrl }. Links are built here, never taken from Claude.
+async function hotelIdeaCards(ideas, formData, locateHotel) {
+  if (!ideas) return [];
+  const known = (formData.cities || []).find((c) => c.name && c.name.toLowerCase() === ideas.city.toLowerCase());
+  const city = known?.name || ideas.city;
+  const country = formData.country;
+  return Promise.all(
+    ideas.names.map(async (name) => {
+      const found = await locateHotel({ name, city, country, website: true }).catch(() => null);
+      const query = [name, found?.address || [city, country].filter(Boolean).join(", ")].join(", ");
+      return {
+        name,
+        city,
+        address: found?.address || "",
+        coords: found?.coords || null,
+        website: found?.website || null,
+        mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
+        infoUrl: `https://www.google.com/search?q=${encodeURIComponent([name, city, country].filter(Boolean).join(" "))}`,
+      };
+    })
+  );
 }
 
 // Adds hotel_address and hotel_coords to the cities in `updates` whose hotel Claude named, when
@@ -102,6 +130,7 @@ function cleanForm(raw) {
     homebaseType: ["hotel", "custom", "skip"].includes(c?.homebaseType) ? c.homebaseType : null,
     hotel: { name: cleanText(c?.hotel?.name, 200), address: cleanText(c?.hotel?.address, 300) },
     customAddress: cleanText(c?.customAddress, 300),
+    customKind: ["rental", "friends"].includes(c?.customKind) ? c.customKind : null,
     hotelAddressStatus: cleanText(c?.hotelAddressStatus, 20) || "idle",
     customAddressStatus: cleanText(c?.customAddressStatus, 20) || "idle",
   });
@@ -263,11 +292,16 @@ export function registerIntakeRoutes(app, {
       return res.status(502).json({ error: publicMessage(err, "The planner couldn't answer just now. Please try again, or use the options below.") });
     }
 
-    const hotelsNotFound = await addHotelAddresses(answer.updates, formData, locateHotel);
+    const [hotelsNotFound, hotelIdeas] = await Promise.all([
+      addHotelAddresses(answer.updates, formData, locateHotel),
+      hotelIdeaCards(answer.hotelIdeas, formData, locateHotel),
+    ]);
     const applied = applyIntakeUpdates(formData, answer.updates, { today: earliest });
     const nextStreak = answer.onTopic ? 0 : streak + 1;
     const paused = nextStreak >= OFF_TOPIC_LIMIT;
-    const notes = [...applied.problems.map((p) => PROBLEM_NOTES[p]), ...hotelsNotFound.map(hotelNotFound)].filter(Boolean);
+    // A hotel that isn't on the map is still fine: the itinerary works from its name
+    if (hotelsNotFound.length) logger.info({ hotels: hotelsNotFound }, "Chosen hotel not found on the map");
+    const notes = applied.problems.map((p) => PROBLEM_NOTES[p]).filter(Boolean);
     const reply = paused ? MESSAGES.paused : [answer.reply, ...notes].join(" ");
 
     const { input_tokens = 0, output_tokens = 0 } = usage.summary();
@@ -288,6 +322,7 @@ export function registerIntakeRoutes(app, {
     res.json({
       reply,
       choices: paused ? [] : answer.choices,
+      hotelIdeas: paused ? [] : hotelIdeas,
       updates: answer.updates,
       changed: applied.changed,
       onTopic: answer.onTopic,
