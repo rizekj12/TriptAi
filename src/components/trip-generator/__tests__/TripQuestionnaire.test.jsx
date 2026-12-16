@@ -14,8 +14,8 @@ vi.mock("../DestinationPicker", () => ({
     <button type="button" onClick={() => onChange("Japan")}>{value || "Pick Japan"}</button>
   ),
 }));
-vi.mock("../../../utils/intakeChat", () => ({ startIntakeChat: vi.fn(), sendIntakeTurn: vi.fn() }));
-const { startIntakeChat, sendIntakeTurn } = await import("../../../utils/intakeChat");
+vi.mock("../../../utils/intakeChat", () => ({ startIntakeChat: vi.fn(), sendIntakeTurn: vi.fn(), commentOnPick: vi.fn() }));
+const { startIntakeChat, sendIntakeTurn, commentOnPick } = await import("../../../utils/intakeChat");
 const TripQuestionnaire = (await import("../TripQuestionnaire")).default;
 
 beforeAll(() => {
@@ -31,11 +31,12 @@ const oldDraft = () => ({
   reservations: { flights: [], hotels: [] },
 });
 
-const setup = (initialFormData = null) => {
+// Comments on picks are tested on their own (they arrive a moment later)
+const setup = (initialFormData = null, { pickComments = false } = {}) => {
   const onComplete = vi.fn();
   render(
     <MemoryRouter>
-      <TripQuestionnaire initialFormData={initialFormData} onComplete={onComplete} onHome={vi.fn()} isGenerating={false} botDelay={0} />
+      <TripQuestionnaire initialFormData={initialFormData} onComplete={onComplete} onHome={vi.fn()} isGenerating={false} botDelay={0} pickComments={pickComments} />
     </MemoryRouter>
   );
   return onComplete;
@@ -344,6 +345,26 @@ describe("TripQuestionnaire typing to the AI", () => {
     pickStyle("Flexible", "Balanced");
     generate();
     expect(onComplete.mock.calls[0][0].cities[0]).toMatchObject({ homebaseType: "skip", hotel: { name: "", address: "" } });
+  });
+
+  test("picking a country or city gets a short comment before the next question", async () => {
+    commentOnPick.mockReset()
+      .mockResolvedValueOnce({ comment: "Great choice! Amazing food and temples 🍜⛩️" })
+      .mockResolvedValueOnce({ comment: null });
+    setup(null, { pickComments: true });
+    tap(/in a hurry/);
+    tap("Pick Japan");
+    tap("Send");
+    expect(screen.getByLabelText("TriptAi is typing")).toBeInTheDocument();
+    expect(await screen.findByText("Great choice! Amazing food and temples 🍜⛩️")).toBeInTheDocument();
+    expect(commentOnPick).toHaveBeenCalledWith({ kind: "country", pick: "Japan", country: "Japan" });
+    expect(screen.getByText("Which city in Japan are you starting in?")).toBeInTheDocument();
+
+    // No comment: straight on
+    fireEvent.change(screen.getByLabelText("City name"), { target: { value: "Tokyo" } });
+    tap("Send");
+    expect(await screen.findByText("When will you be in Tokyo? 📅")).toBeInTheDocument();
+    expect(commentOnPick).toHaveBeenLastCalledWith({ kind: "city", pick: "Tokyo", country: "Japan", after: null });
   });
 
   test("a message from the review goes along with the trip", async () => {

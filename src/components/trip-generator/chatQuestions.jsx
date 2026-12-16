@@ -21,7 +21,8 @@ import { formatTime } from '../TimeSelect';
 //
 // bot(f, needs, chat): chat is { helpChoosing (they tapped "Help me choose"), afterAi (the AI
 // just replied, so skip the small talk) }
-// ctx: { f (form data), update, patchCity, setPref, skipPref, answer(text), forget(predicate), needs, setHelpChoosing }
+// ctx: { f (form data), update, patchCity, setPref, skipPref, answer(text), forget(predicate), needs, setHelpChoosing,
+//        comment({ kind, pick, country, after }) (an AI comment on a picked country or city) }
 
 export const GROUP_TITLES = {
     where: 'Where & when',
@@ -139,6 +140,7 @@ export function buildQuestions(f) {
                         ctx.forget((k) => /^(city-name|stay|hotel|address)-\d+$/.test(k));
                     }
                     ctx.answer(country);
+                    ctx.comment({ kind: 'country', pick: country, country });
                 }}
             />
         ),
@@ -152,7 +154,15 @@ export function buildQuestions(f) {
             bot: (x, needs, chat = {}) =>
                 i > 0 ? 'Which city is next?' : chat.afterAi ? `Which city in ${f.country} are you starting in?` : `${f.country}, great choice! Which city are you starting in?`,
             render: (ctx) => (
-                <CityAnswer country={ctx.f.country} initial={city.name} onSend={(name) => { ctx.patchCity(i, { name }); ctx.answer(name); }} />
+                <CityAnswer
+                    country={ctx.f.country}
+                    initial={city.name}
+                    onSend={(name) => {
+                        ctx.patchCity(i, { name });
+                        ctx.answer(name);
+                        ctx.comment({ kind: 'city', pick: name, country: ctx.f.country, after: i > 0 ? ctx.f.cities[i - 1]?.name : null });
+                    }}
+                />
             ),
         });
         add({

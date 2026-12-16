@@ -9,3 +9,8 @@ export const startIntakeChat = (tripId) => apiJson("POST", "/api/intake/chats", 
 // `err.data.paused`, and the message to show as `err.message`.
 export const sendIntakeTurn = (chatId, { text, formData, remaining, recent }) =>
   apiJson("POST", `/api/intake/chats/${encodeURIComponent(chatId)}/turns`, { text, formData, remaining, recent }, { auth: true });
+
+// A short, upbeat comment on a country or city picked with the controls: { comment } (null
+// when there's none). kind: "country" | "city"; `after`: the city before this one.
+export const commentOnPick = ({ kind, pick, country, after }) =>
+  apiJson("POST", "/api/intake/comment", { kind, pick, country, after: after || null }, { auth: true });

@@ -3,6 +3,9 @@
 // limits, in code, before Claude is asked anything:
 //
 //   POST /api/intake/chats                 starts a chat: { chatId, turnsLeft }
+//   POST /api/intake/comment               a destination was picked with the controls: a short,
+//        body: { kind: "country" | "city", pick, country, after }   upbeat comment on it,
+//        → { comment } (null when there's none: over today's limit, or the AI failed)
 //   POST /api/intake/chats/:chatId/turns   the traveler typed a message
 //        body: { text, formData, remaining: [question keys, in order], recent: [what was asked
 //                and tapped since the last typed message: { role, text, kind: "bot" | "tapped" }] }
@@ -20,10 +23,10 @@ import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import {
   CHAT_TURN_LIMIT, CHAT_WRAP_UP_AT, DAILY_CHAT_TOKENS, DAILY_CHAT_TURNS, MAX_CHAT_TEXT, MAX_CITIES, OFF_TOPIC_LIMIT,
-  applyIntakeUpdates, questionTopic,
+  applyIntakeUpdates, matchCountry, questionTopic,
 } from "../shared/intake.js";
 import { formPreferences } from "../shared/tripPreferences.js";
-import { intakeReply as defaultIntakeReply } from "./intake.js";
+import { intakeReply as defaultIntakeReply, pickComment as defaultPickComment } from "./intake.js";
 import { createUsageTracker } from "./usage.js";
 import { logger } from "./logger.js";
 import { publicMessage } from "./errors.js";
@@ -114,7 +117,7 @@ function cleanForm(raw) {
 
 export function registerIntakeRoutes(app, {
   supabaseUrl, serviceKey, anthropicKey, geoapifyKey, middleware = [], intakeReply = defaultIntakeReply, now = () => new Date(),
-  locateHotel = (place) => defaultLocateHotel(place, geoapifyKey),
+  locateHotel = (place) => defaultLocateHotel(place, geoapifyKey), pickComment = defaultPickComment,
 }) {
   const admin = serviceKey
     ? createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
@@ -130,6 +133,54 @@ export function registerIntakeRoutes(app, {
     if (!user) res.status(401).json({ error: "Please sign in" });
     return user || null;
   }
+
+  // Today's allowance (a rolling 24 hours): { over, hours (until they can chat again) }, or
+  // { error } when it couldn't be read
+  async function dailyAllowance(userId) {
+    const since = new Date(now().getTime() - DAY_MS).toISOString();
+    const { data: today, error } = await admin
+      .from("intake_turns")
+      .select("created_at, tokens")
+      .eq("user_id", userId)
+      .gte("created_at", since)
+      .order("created_at");
+    if (error) {
+      logger.error({ err: error }, "Couldn't read the chat allowance");
+      return { error };
+    }
+    const tokensToday = today.reduce((sum, t) => sum + (t.tokens || 0), 0);
+    if (today.length < DAILY_CHAT_TURNS && tokensToday < DAILY_CHAT_TOKENS) return { over: false };
+    // When enough of the oldest messages fall out of the last 24 hours
+    const oldest = today[Math.max(0, today.length - DAILY_CHAT_TURNS)] || today[0];
+    const hours = Math.max(1, Math.ceil((new Date(oldest.created_at).getTime() + DAY_MS - now().getTime()) / (60 * 60 * 1000)));
+    return { over: true, hours };
+  }
+
+  app.post("/api/intake/comment", ...middleware, async (req, res) => {
+    const user = await currentUser(req, res);
+    if (!user) return;
+    const kind = req.body?.kind === "city" ? "city" : "country";
+    const country = matchCountry(cleanText(kind === "city" ? req.body?.country : req.body?.pick, 80));
+    const pick = kind === "city" ? cleanText(req.body?.pick, 80) : country;
+    if (!anthropicKey || !pick || !country) return res.json({ comment: null });
+
+    const allowance = await dailyAllowance(user.id);
+    if (allowance.error || allowance.over) return res.json({ comment: null });
+
+    const usage = createUsageTracker();
+    let comment = null;
+    try {
+      comment = await pickComment({ kind, pick, country, after: cleanText(req.body?.after, 80) || null, anthropicKey, usage });
+    } catch (err) {
+      logger.warn({ err }, "Pick comment failed");
+    }
+    const { input_tokens = 0, output_tokens = 0 } = usage.summary();
+    // Counted toward today's allowance (not a chat's typed messages)
+    if (input_tokens + output_tokens) {
+      await admin.from("intake_turns").insert({ user_id: user.id, chat_id: null, tokens: input_tokens + output_tokens, created_at: now().toISOString() });
+    }
+    res.json({ comment });
+  });
 
   app.post("/api/intake/chats", ...middleware, async (req, res) => {
     const user = await currentUser(req, res);
@@ -173,24 +224,11 @@ export function registerIntakeRoutes(app, {
     if (streak >= OFF_TOPIC_LIMIT) return res.status(409).json({ paused: true, error: MESSAGES.paused });
     if (chat.user_turns >= CHAT_TURN_LIMIT) return res.status(409).json({ limit: "chat", turnsLeft: 0, error: MESSAGES.chatFull });
 
-    const since = new Date(now().getTime() - DAY_MS).toISOString();
-    const { data: today, error: countError } = await admin
-      .from("intake_turns")
-      .select("created_at, tokens")
-      .eq("user_id", user.id)
-      .gte("created_at", since)
-      .order("created_at");
-    if (countError) {
-      logger.error({ err: countError }, "Couldn't read the chat allowance");
-      return res.status(500).json({ error: "Something went wrong. Please try again." });
-    }
-    const tokensToday = today.reduce((sum, t) => sum + (t.tokens || 0), 0);
-    if (today.length >= DAILY_CHAT_TURNS || tokensToday >= DAILY_CHAT_TOKENS) {
-      // When enough of the oldest messages fall out of the last 24 hours
-      const oldest = today[Math.max(0, today.length - DAILY_CHAT_TURNS)] || today[0];
-      const hours = Math.max(1, Math.ceil((new Date(oldest.created_at).getTime() + DAY_MS - now().getTime()) / (60 * 60 * 1000)));
+    const allowance = await dailyAllowance(user.id);
+    if (allowance.error) return res.status(500).json({ error: "Something went wrong. Please try again." });
+    if (allowance.over) {
       logger.warn({ userId: user.id }, "Daily chat limit reached");
-      return res.status(429).json({ limit: "daily", hours, error: MESSAGES.daily(hours) });
+      return res.status(429).json({ limit: "daily", hours: allowance.hours, error: MESSAGES.daily(allowance.hours) });
     }
 
     const formData = cleanForm(req.body?.formData);

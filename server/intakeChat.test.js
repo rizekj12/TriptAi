@@ -16,7 +16,8 @@ const intakeReply = vi.fn();
 const app = express();
 app.use(express.json());
 const locateHotel = vi.fn();
-registerIntakeRoutes(app, { supabaseUrl: "http://fake", serviceKey: "service", anthropicKey: "k", intakeReply, locateHotel, now: () => NOW });
+const pickComment = vi.fn();
+registerIntakeRoutes(app, { supabaseUrl: "http://fake", serviceKey: "service", anthropicKey: "k", intakeReply, locateHotel, pickComment, now: () => NOW });
 
 const blankCity = { name: "", checkIn: "", checkOut: "", homebaseType: null, hotel: { name: "", address: "" }, customAddress: "", hotelAddressStatus: "idle", customAddressStatus: "idle" };
 const form = () => ({ country: "", cities: [blankCity], travelStyle: "", vacationType: "", preferences: blankPreferences() });
@@ -174,5 +175,40 @@ describe("POST /api/intake/chats/:chatId/turns", () => {
     const missing = await send({ formData });
     expect(missing.body.reply).toBe("Lovely! I couldn't find Hotel Nowhere on the map, so tap Search hotels below to pick it and its address.");
     expect(missing.body.updates.cities[0].hotel_address).toBeUndefined();
+  });
+});
+
+describe("POST /api/intake/comment", () => {
+  const comment = (body, token = "token-owner") => request(app).post("/api/intake/comment").set(auth(token)).send(body);
+
+  test("comments on a picked country or city, counted toward today's allowance", async () => {
+    pickComment.mockReset().mockImplementation(async ({ usage }) => {
+      usage.add("claude-haiku-5-5", { input_tokens: 150, output_tokens: 40 });
+      return "Great choice! Amazing beaches 🏖️";
+    });
+    const res = await comment({ kind: "country", pick: "dominican republic" });
+    expect(res.body).toEqual({ comment: "Great choice! Amazing beaches 🏖️" });
+    expect(pickComment).toHaveBeenCalledWith(expect.objectContaining({ kind: "country", pick: "Dominican Republic", country: "Dominican Republic", after: null }));
+    expect(db.rows("intake_turns")).toEqual([expect.objectContaining({ user_id: OWNER.id, chat_id: null, tokens: 190 })]);
+
+    await comment({ kind: "city", pick: "Kyoto", country: "Japan", after: "Tokyo" });
+    expect(pickComment).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "city", pick: "Kyoto", country: "Japan", after: "Tokyo" }));
+  });
+
+  test("no comment for an unknown country, over today's limit, or when the AI fails", async () => {
+    pickComment.mockReset().mockResolvedValue("Lovely!");
+    expect((await comment({ kind: "country", pick: "Narnia" })).body).toEqual({ comment: null });
+    expect(pickComment).not.toHaveBeenCalled();
+
+    pickComment.mockRejectedValueOnce(new Error("overloaded"));
+    expect((await comment({ kind: "city", pick: "Kyoto", country: "Japan" })).body).toEqual({ comment: null });
+
+    db.reset({ intake_chats: [], intake_turns: turnRows(DAILY_CHAT_TURNS, 2) }, { users: USERS, tokens: TOKENS });
+    expect((await comment({ kind: "city", pick: "Kyoto", country: "Japan" })).body).toEqual({ comment: null });
+    expect(pickComment).toHaveBeenCalledTimes(1);
+  });
+
+  test("signed-in travelers only", async () => {
+    expect((await request(app).post("/api/intake/comment").send({ kind: "country", pick: "Japan" })).status).toBe(401);
   });
 });

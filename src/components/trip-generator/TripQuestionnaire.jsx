@@ -4,7 +4,7 @@ import { Sparkles, Loader2, Home, Pencil, ArrowUp } from 'lucide-react';
 import ReviewStep from './ReviewStep';
 import { buildQuestions, GROUP_TITLES, perCity } from './chatQuestions';
 import { Choices } from './ChatAnswers';
-import { startIntakeChat, sendIntakeTurn } from '../../utils/intakeChat';
+import { startIntakeChat, sendIntakeTurn, commentOnPick } from '../../utils/intakeChat';
 import { applyIntakeUpdates, MAX_CHAT_TEXT } from '../../../shared/intake.js';
 import { LogoMark } from '../Logo';
 import { useProfile } from '../../hooks/useProfile';
@@ -102,7 +102,7 @@ const localToday = () => {
 // What was asked and tapped since the last typed message, for the AI's context
 const toRecent = (entries) =>
     entries.flatMap((e) => {
-        if (e.type === 'note') return [{ role: 'assistant', text: e.text }];
+        if (e.type === 'note' || e.type === 'ai') return [{ role: 'assistant', text: e.text }];
         if (e.type === 'qa') return [...(e.bot ? [{ role: 'assistant', text: e.bot }] : []), { role: 'user', text: e.user }];
         return [];
     });
@@ -168,7 +168,9 @@ function Typing() {
 // answers, and fills in whatever it understood (the questions it covers are skipped). The next
 // question is still asked here, with its controls, so the trip can always be finished by
 // tapping, even when the chat's limits are reached. `tripId`: the draft being continued, if any.
-export default function TripQuestionnaire({ onComplete, isGenerating, initialFormData, initialCountry = '', onHome, botDelay = 600, tripId = null }) {
+// `pickComments`: a short AI comment after a country or city is picked ("Great choice! ...").
+const COMMENT_WAIT_MS = 6000;
+export default function TripQuestionnaire({ onComplete, isGenerating, initialFormData, initialCountry = '', onHome, botDelay = 600, tripId = null, pickComments = true }) {
     const [formData, setFormData] = useState(() =>
         initialFormData ? withDefaults(initialFormData) : { ...BLANK_FORM_DATA, cities: [blankCity()], preferences: blankPreferences(), country: initialCountry }
     );
@@ -195,6 +197,9 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
     const [turnsLeft, setTurnsLeft] = useState(null);
     // Where the log was at the last typed message: what's after it goes along with the next one
     const sentUpTo = useRef(0);
+    // Waiting for a comment on a pick (the latest one only)
+    const [commenting, setCommenting] = useState(false);
+    const commentId = useRef(0);
 
     const profile = useProfile();
     const savedNeeds = profile.data?.accessibility_needs || [];
@@ -221,7 +226,7 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
     const chat = { helpChoosing, afterAi };
     // After the AI answers a side question, the question it interrupted isn't asked again
     const showQuestion = !(afterAi && last.key === current.key);
-    const typing = sending || (botDelay > 0 && readyKey !== current.key);
+    const typing = sending || commenting || (botDelay > 0 && readyKey !== current.key);
 
     // The assistant "types" for a moment before each new question
     useEffect(() => {
@@ -250,6 +255,21 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
         skipPref: (key) => setFormData((prev) => ({ ...prev, preferences: { ...prev.preferences, [key]: { ...prev.preferences[key], noPreference: true } } })),
         forget: (predicate) => setAnswered((prev) => new Set([...prev].filter((k) => !predicate(k)))),
         setHelpChoosing,
+        // A short AI comment on the country or city just picked, before the next question. Skipped
+        // when it takes too long or fails: it's only a nicety.
+        comment: (pick) => {
+            if (!pickComments || blocked === 'limit') return;
+            const id = ++commentId.current;
+            setCommenting(true);
+            const tooLong = new Promise((resolve) => setTimeout(() => resolve(null), COMMENT_WAIT_MS));
+            Promise.race([commentOnPick(pick).then((r) => r?.comment || null), tooLong])
+                .catch(() => null)
+                .then((text) => {
+                    if (commentId.current !== id) return;
+                    if (text) setLog((prev) => [...prev, { type: 'ai', text, choices: [], key: null }]);
+                    setCommenting(false);
+                });
+        },
         answer: (text) => {
             setLog((prev) => [...prev, { type: 'qa', key: current.key, group: current.group, bot: showQuestion ? current.bot(formData, needs, chat) : null, user: text }]);
             setAnswered((prev) => new Set(prev).add(current.key));
@@ -375,14 +395,15 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
                 </button>
             </div>
 
-            <div className="flex-none px-4 pb-5 sm:pb-8">
+            {/* On phones the headline makes way for the conversation once it has started */}
+            <div className={`flex-none px-4 pb-5 sm:block sm:pb-8 ${log.length ? 'hidden' : ''}`}>
                 <h1 className="whitespace-nowrap pt-8 text-center font-[Arial,Helvetica,sans-serif] text-[30px] font-normal leading-none tracking-tight sm:pt-14 sm:text-[60px]">
                     <span className="text-[#2b4142]">Plan <i className="italic">less</i>.</span> <span className="text-[#ff9f16]">Go <b className="font-bold">more.</b></span>
                 </h1>
             </div>
 
             {/* Sectioned progress bar floating just above the chat, with the current step below it */}
-            <div className="mx-3 mb-3 flex-none sm:mx-auto sm:w-[calc(100%-3rem)] sm:max-w-3xl">
+            <div className={`mx-3 mb-3 flex-none sm:mx-auto sm:mt-0 sm:w-[calc(100%-3rem)] sm:max-w-3xl ${log.length ? 'mt-8' : ''}`}>
                 <div
                     role="progressbar"
                     aria-label="Trip planning progress"
@@ -455,7 +476,7 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
             {/* The input box: answer chips and fields for the current question, and under them a
                 message box for typing to the AI trip planner */}
             <div className="flex-none px-2.5 pb-2.5 sm:px-4 sm:pb-4">
-                <div className="flex max-h-[55dvh] w-full flex-col gap-2.5 rounded-[28px] border border-slate-200 bg-white px-4 py-3.5 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.08)] sm:px-5 sm:py-4">
+                <div className="flex max-h-[45dvh] w-full flex-col gap-2.5 sm:max-h-[55dvh] rounded-[28px] border border-slate-200 bg-white px-4 py-3.5 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.08)] sm:px-5 sm:py-4">
                     <div className="min-h-0 overflow-y-auto">
                         {typing ? (
                             <p className="flex min-h-[44px] items-center text-[15px] text-slate-400">TriptAi is typing…</p>
@@ -472,7 +493,7 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
                         value={message}
                         onChange={setMessage}
                         onSend={sendMessage}
-                        disabled={sending || !!blocked || isGenerating}
+                        disabled={sending || commenting || !!blocked || isGenerating}
                         placeholder={
                             blocked === 'paused' ? 'Answer above to keep chatting'
                                 : blocked ? 'Use the options above to finish'
