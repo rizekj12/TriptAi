@@ -71,6 +71,44 @@ describe("applyIntakeUpdates", () => {
     expect(moved.formData.cities).toEqual([blankCity]);
   });
 
+  test("a hotel they chose becomes the city's stay, with the address the server found", () => {
+    const f = form({ country: "Japan", cities: [{ ...blankCity, name: "Tokyo", homebaseType: "skip" }] });
+    const city = (extra) => ({ name: "Tokyo", check_in: null, check_out: null, stay: null, ...extra });
+
+    const found = apply({ cities: [city({ hotel: "Park Hyatt Tokyo", hotel_address: "3-7-1-2 Nishi-Shinjuku, Tokyo", hotel_coords: [35.685, 139.691] })] }, f);
+    expect(found.formData.cities[0]).toMatchObject({
+      homebaseType: "hotel",
+      hotel: { name: "Park Hyatt Tokyo", address: "3-7-1-2 Nishi-Shinjuku, Tokyo", coords: [35.685, 139.691] },
+      hotelAddressStatus: "valid",
+    });
+
+    // Not on the map: the name only (enough to plan with)
+    const named = apply({ cities: [city({ hotel: "Hotel Nowhere" })] }, f);
+    expect(named.formData.cities[0]).toMatchObject({ homebaseType: "hotel", hotel: { name: "Hotel Nowhere", address: "" }, hotelAddressStatus: "idle" });
+
+    // The same hotel again keeps what's known
+    const again = apply({ cities: [city({ hotel: "park hyatt tokyo" })] }, found.formData);
+    expect(again.changed).toEqual([]);
+  });
+
+  test("a hotel's address can come later, or be skipped", () => {
+    const f = form({ country: "Japan", cities: [{ ...blankCity, name: "Tokyo", homebaseType: "hotel", hotel: { name: "Hotel Nowhere", address: "" } }] });
+    const city = (hotel_address, extra = {}) => ({ name: "Tokyo", check_in: null, check_out: null, stay: null, hotel: null, hotel_address, ...extra });
+    const sent = apply({ cities: [city("1-2-3 Shinjuku, Tokyo", { hotel_coords: [35.69, 139.7] })] }, f).formData.cities[0];
+    expect(sent).toMatchObject({ hotel: { name: "Hotel Nowhere", address: "1-2-3 Shinjuku, Tokyo", coords: [35.69, 139.7] }, hotelAddressStatus: "valid" });
+    const skipped = apply({ cities: [city("skip")] }, f).formData.cities[0];
+    expect(skipped).toMatchObject({ hotel: { name: "Hotel Nowhere", address: "" }, hotelAddressSkipped: true });
+  });
+
+  test("an Airbnb or friends' place is a custom stay of that kind", () => {
+    const f = form({ country: "Japan", cities: [{ ...blankCity, name: "Tokyo" }] });
+    const city = (stay) => ({ name: "Tokyo", check_in: null, check_out: null, stay, hotel: null });
+    expect(apply({ cities: [city("rental")] }, f).formData.cities[0]).toMatchObject({ homebaseType: "custom", customKind: "rental" });
+    const friends = apply({ cities: [city("friends")] }, f).formData;
+    expect(friends.cities[0]).toMatchObject({ homebaseType: "custom", customKind: "friends" });
+    expect(apply({ cities: [city("skip")] }, friends).formData.cities[0]).toMatchObject({ homebaseType: "skip", customKind: null });
+  });
+
   test("no cities without a country, and nothing changes for nulls", () => {
     expect(apply({ cities: [{ name: "Tokyo", check_in: null, check_out: null, stay: null }] }).changed).toEqual([]);
     expect(apply({}).changed).toEqual([]);
@@ -95,7 +133,7 @@ test("describeTrip lists only what's known", () => {
   const { formData } = apply({ country: "Japan", cities: [{ name: "Tokyo", check_in: "2027-04-01", check_out: "2027-04-05", stay: "skip" }], group_type: "solo" });
   const text = describeTrip(formData);
   expect(text).toContain("Country: Japan");
-  expect(text).toContain("City 1: Tokyo, 2027-04-01 to 2027-04-05, lodging not booked");
+  expect(text).toContain("City 1: Tokyo, 2027-04-01 to 2027-04-05, staying: Not booked yet");
   expect(text).toContain("Group: Solo");
   expect(text).not.toContain("No preference");
 });

@@ -65,4 +65,21 @@ describe("verifyStops", () => {
     expect(spots.made_up.coords).toEqual([34.69, 135.5]);
     expect(geo.geocodePlace).not.toHaveBeenCalled();
   });
+
+  test("a city the map places far from the plan's stops (a same-named town) doesn't unpin them", async () => {
+    // "San José, Costa Rica" once came back as San Jose, California
+    geo.geocodeCity.mockResolvedValue({ lat: 37.3362, lon: -121.8906 });
+    geo.geocodePlace.mockImplementation(async ({ name }) => (name === "Teatro Nacional" ? { coords: [9.9334, -84.0772] } : null));
+    const spot = (title, coords) => ({ title, address: "", city: "San José", coords });
+    const { spots } = await verifyStops(
+      { spots: { teatro: spot("Teatro Nacional", [9.9333, -84.0771]), museo: spot("Museo del Jade", [9.9338, -84.0727]), mercado: spot("Mercado Central", [9.935, -84.0806]) } },
+      { country: "Costa Rica" },
+      "key"
+    );
+    expect(spots.teatro).toMatchObject({ coords: [9.9333, -84.0771], location: "verified" });
+    expect(spots.museo).toMatchObject({ coords: [9.9338, -84.0727], location: "unverified" });
+    expect(spots.mercado).toMatchObject({ coords: [9.935, -84.0806], location: "unverified" });
+    // Searched around the stops, not California
+    expect(geo.geocodePlace.mock.calls[0][1].lat).toBeCloseTo(9.934, 2);
+  });
 });

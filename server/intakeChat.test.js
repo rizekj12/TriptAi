@@ -15,7 +15,10 @@ const NOW = new Date("2027-01-10T12:00:00Z");
 const intakeReply = vi.fn();
 const app = express();
 app.use(express.json());
-registerIntakeRoutes(app, { supabaseUrl: "http://fake", serviceKey: "service", anthropicKey: "k", intakeReply, now: () => NOW });
+const locateHotel = vi.fn();
+const pickComment = vi.fn();
+const checkHotelAddress = vi.fn();
+registerIntakeRoutes(app, { supabaseUrl: "http://fake", serviceKey: "service", anthropicKey: "k", intakeReply, locateHotel, pickComment, checkHotelAddress, now: () => NOW });
 
 const blankCity = { name: "", checkIn: "", checkOut: "", homebaseType: null, hotel: { name: "", address: "" }, customAddress: "", hotelAddressStatus: "idle", customAddressStatus: "idle" };
 const form = () => ({ country: "", cities: [blankCity], travelStyle: "", vacationType: "", preferences: blankPreferences() });
@@ -60,6 +63,7 @@ describe("POST /api/intake/chats/:chatId/turns", () => {
     expect(res.body).toEqual({
       reply: "Japan, lovely! Which city first?",
       choices: [],
+      hotelIdeas: [],
       updates: { country: "Japan" },
       changed: ["country"],
       onTopic: true,
@@ -153,5 +157,121 @@ describe("POST /api/intake/chats/:chatId/turns", () => {
     expect(failed.body.error).toMatch(/try again/);
     expect(chat().user_turns).toBe(1);
     expect(db.rows("intake_turns")).toHaveLength(1);
+  });
+
+  test("a hotel the traveler chose comes with its address from the map, never from the AI", async () => {
+    const tokyo = (hotel) => ({ name: "Tokyo", check_in: null, check_out: null, stay: null, hotel });
+    locateHotel.mockReset().mockImplementation(async ({ name }) =>
+      name === "Park Hyatt Tokyo" ? { address: "3-7-1-2 Nishi-Shinjuku, Tokyo, Japan", coords: [35.685, 139.691] } : null
+    );
+    const formData = { ...form(), country: "Japan", cities: [{ ...blankCity, name: "Tokyo" }] };
+
+    intakeReply.mockResolvedValueOnce(answer({ reply: "Great pick!", updates: { cities: [tokyo("Park Hyatt Tokyo")] } }));
+    const found = await send({ formData });
+    expect(locateHotel).toHaveBeenCalledWith({ name: "Park Hyatt Tokyo", city: "Tokyo", country: "Japan" });
+    expect(found.body.reply).toBe("Great pick!");
+    expect(found.body.updates.cities[0]).toMatchObject({ hotel: "Park Hyatt Tokyo", hotel_address: "3-7-1-2 Nishi-Shinjuku, Tokyo, Japan", hotel_coords: [35.685, 139.691] });
+    expect(found.body.changed).toEqual(["cities"]);
+
+    // Not on the map: the traveler is asked for the address
+    intakeReply.mockResolvedValueOnce(answer({ reply: "Lovely!", updates: { cities: [tokyo("Hotel Nowhere")] } }));
+    const missing = await send({ formData });
+    expect(missing.body.reply).toBe(`Lovely! ${MESSAGES.hotelNotFound("Hotel Nowhere")}`);
+    expect(missing.body.reply).toMatch(/couldn't find the address of Hotel Nowhere on the map\. Do you want to send me the address\?/);
+    expect(missing.body.updates.cities[0].hotel_address).toBeUndefined();
+    expect(missing.body.changed).toEqual(["cities"]);
+
+    // Named again later: not looked up (or asked about) again
+    locateHotel.mockClear();
+    const withHotel = { ...formData, cities: [{ ...blankCity, name: "Tokyo", homebaseType: "hotel", hotel: { name: "Hotel Nowhere", address: "" } }] };
+    intakeReply.mockResolvedValueOnce(answer({ reply: "Sure!", updates: { cities: [tokyo("Hotel Nowhere")] } }));
+    expect((await send({ formData: withHotel })).body.reply).toBe("Sure!");
+    expect(locateHotel).not.toHaveBeenCalled();
+  });
+
+  test("an address the traveler sends for their hotel is checked on the map; skipping is fine too", async () => {
+    const withHotel = { ...form(), country: "Japan", cities: [{ ...blankCity, name: "Tokyo", homebaseType: "hotel", hotel: { name: "Hotel Nowhere", address: "" } }] };
+    const tokyo = (hotel_address) => ({ name: "Tokyo", check_in: null, check_out: null, stay: null, hotel: null, hotel_address });
+    checkHotelAddress.mockReset().mockImplementation(async (a) => (a.startsWith("1-2-3") ? { valid: true, lat: 35.69, lon: 139.7 } : { valid: false }));
+
+    intakeReply.mockResolvedValueOnce(answer({ reply: "Got it!", updates: { cities: [tokyo("1-2-3 Shinjuku, Tokyo")] } }));
+    const found = await send({ formData: withHotel });
+    expect(checkHotelAddress).toHaveBeenCalledWith("1-2-3 Shinjuku, Tokyo");
+    expect(found.body.reply).toBe("Got it!");
+    expect(found.body.updates.cities[0]).toMatchObject({ hotel_address: "1-2-3 Shinjuku, Tokyo", hotel_coords: [35.69, 139.7] });
+    expect(found.body.changed).toEqual(["cities"]);
+
+    intakeReply.mockResolvedValueOnce(answer({ reply: "Thanks!", updates: { cities: [tokyo("somewhere near the station")] } }));
+    const vague = await send({ formData: withHotel });
+    expect(vague.body.reply).toBe(`Thanks! ${MESSAGES.addressNotFound}`);
+    expect(vague.body.updates.cities[0].hotel_address).toBeUndefined();
+
+    intakeReply.mockResolvedValueOnce(answer({ reply: "No problem!", updates: { cities: [tokyo("skip")] } }));
+    const skipped = await send({ formData: withHotel });
+    expect(skipped.body.reply).toBe("No problem!");
+    expect(skipped.body.updates.cities[0].hotel_address).toBe("skip");
+  });
+
+  test("hotels the AI suggests come as cards with their address and links built by the server", async () => {
+    locateHotel.mockReset().mockImplementation(async ({ name, website }) =>
+      name === "Park Hyatt Tokyo" ? { address: "3-7-1-2 Nishi-Shinjuku, Tokyo", coords: [35.685, 139.691], website: website ? "https://www.hyatt.com/park-hyatt-tokyo" : undefined } : null
+    );
+    intakeReply.mockResolvedValueOnce(answer({ reply: "Two classics:", hotelIdeas: { city: "tokyo", names: ["Park Hyatt Tokyo", "Hotel Nowhere"] } }));
+    const res = await send({ formData: { ...form(), country: "Japan", cities: [{ ...blankCity, name: "Tokyo" }] } });
+    expect(res.body.hotelIdeas).toEqual([
+      {
+        name: "Park Hyatt Tokyo",
+        city: "Tokyo",
+        address: "3-7-1-2 Nishi-Shinjuku, Tokyo",
+        coords: [35.685, 139.691],
+        website: "https://www.hyatt.com/park-hyatt-tokyo",
+        mapsUrl: "https://www.google.com/maps/search/?api=1&query=Park%20Hyatt%20Tokyo%2C%203-7-1-2%20Nishi-Shinjuku%2C%20Tokyo",
+        infoUrl: "https://www.google.com/search?q=Park%20Hyatt%20Tokyo%20Tokyo%20Japan",
+      },
+      {
+        name: "Hotel Nowhere",
+        city: "Tokyo",
+        address: "",
+        coords: null,
+        website: null,
+        mapsUrl: "https://www.google.com/maps/search/?api=1&query=Hotel%20Nowhere%2C%20Tokyo%2C%20Japan",
+        infoUrl: "https://www.google.com/search?q=Hotel%20Nowhere%20Tokyo%20Japan",
+      },
+    ]);
+  });
+});
+
+describe("POST /api/intake/comment", () => {
+  const comment = (body, token = "token-owner") => request(app).post("/api/intake/comment").set(auth(token)).send(body);
+
+  test("comments on a picked country or city, counted toward today's allowance", async () => {
+    pickComment.mockReset().mockImplementation(async ({ usage }) => {
+      usage.add("claude-haiku-5-5", { input_tokens: 150, output_tokens: 40 });
+      return "Great choice! Amazing beaches 🏖️";
+    });
+    const res = await comment({ kind: "country", pick: "dominican republic" });
+    expect(res.body).toEqual({ comment: "Great choice! Amazing beaches 🏖️" });
+    expect(pickComment).toHaveBeenCalledWith(expect.objectContaining({ kind: "country", pick: "Dominican Republic", country: "Dominican Republic", after: null }));
+    expect(db.rows("intake_turns")).toEqual([expect.objectContaining({ user_id: OWNER.id, chat_id: null, tokens: 190 })]);
+
+    await comment({ kind: "city", pick: "Kyoto", country: "Japan", after: "Tokyo" });
+    expect(pickComment).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "city", pick: "Kyoto", country: "Japan", after: "Tokyo" }));
+  });
+
+  test("no comment for an unknown country, over today's limit, or when the AI fails", async () => {
+    pickComment.mockReset().mockResolvedValue("Lovely!");
+    expect((await comment({ kind: "country", pick: "Narnia" })).body).toEqual({ comment: null });
+    expect(pickComment).not.toHaveBeenCalled();
+
+    pickComment.mockRejectedValueOnce(new Error("overloaded"));
+    expect((await comment({ kind: "city", pick: "Kyoto", country: "Japan" })).body).toEqual({ comment: null });
+
+    db.reset({ intake_chats: [], intake_turns: turnRows(DAILY_CHAT_TURNS, 2) }, { users: USERS, tokens: TOKENS });
+    expect((await comment({ kind: "city", pick: "Kyoto", country: "Japan" })).body).toEqual({ comment: null });
+    expect(pickComment).toHaveBeenCalledTimes(1);
+  });
+
+  test("signed-in travelers only", async () => {
+    expect((await request(app).post("/api/intake/comment").send({ kind: "country", pick: "Japan" })).status).toBe(401);
   });
 });

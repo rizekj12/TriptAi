@@ -1,5 +1,6 @@
 // Builds an offline-friendly PDF of a trip: cover, one page per day (map, stops, tips,
 // hotel), up to 10 local events, and up to 10 food spots per city.
+import { staySummary } from "../shared/stays.js";
 import PDFDocument from "pdfkit";
 import { staticMapImage } from "./geoapify.js";
 import { placeName } from "../shared/tripName.js";
@@ -159,10 +160,7 @@ export async function buildTripPdf(trip, { geoapifyKey, miles = false, homeCount
   label("Where you're staying");
   doc.moveDown(0.3);
   for (const c of cities) {
-    const stay =
-      c.homebaseType === "hotel" ? `${c.hotel?.name || "Hotel"}, ${c.hotel?.address || ""}`
-      : c.homebaseType === "custom" ? c.customAddress
-      : "No homebase set";
+    const stay = c.homebaseType === "skip" || !c.homebaseType ? "No homebase set" : staySummary(c);
     doc.font("Helvetica-Bold").fontSize(10).fillColor(COLORS.text).text(`${clean(c.name)}: `, { continued: true });
     body(stay);
     if (c.checkIn && c.checkOut) muted(`${formatDate(c.checkIn)} - ${formatDate(c.checkOut)}`);

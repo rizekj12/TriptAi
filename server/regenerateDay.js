@@ -2,6 +2,7 @@
 // note from the traveler ("more food, less museums"). Only that day is sent, plus the names
 // of the other days' stops so they aren't repeated, which keeps it about a day's worth of
 // output instead of a whole trip's.
+import { staySummary } from "../shared/stays.js";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { addDays } from "../shared/tripLength.js";
@@ -66,8 +67,7 @@ export function buildDayPrompt({ formData, itinerary, dayIndex, note, traveler }
   const date = start ? addDays(start, dayIndex) : null;
   const city = (formData.cities || []).find((c) => c.name === day.city);
   const homebase =
-    city?.homebaseType === "hotel" ? `Staying at ${city.hotel?.name}, ${city.hotel?.address}` :
-    city?.homebaseType === "custom" ? `Staying at ${city.customAddress}` : "";
+    city?.homebaseType === "hotel" || city?.homebaseType === "custom" ? `Staying at: ${staySummary(city)}` : "";
   const elsewhere = itinerary.days
     .filter((_, i) => i !== dayIndex)
     .flatMap((d) => (d.markers || []).map((k) => itinerary.spots?.[k]?.title))

@@ -1,6 +1,7 @@
 // Builds the itinerary prompt, calls Claude with a JSON schema (structured outputs), validates
 // the reply and checks each stop's coordinates (issue #35).
 // Runs on the server so generation keeps going even if the user closes the page.
+import { homebaseName, staySummary } from "../shared/stays.js";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
@@ -160,9 +161,9 @@ ${needs}
     .map((city, i) => {
       let homebaseLine = "- Homebase: none provided, plan a general itinerary for the city";
       if (city.homebaseType === "hotel") {
-        homebaseLine = `- Hotel: ${city.hotel.name}, ${city.hotel.address}`;
+        homebaseLine = `- Hotel: ${staySummary(city)}`;
       } else if (city.homebaseType === "custom") {
-        homebaseLine = `- Homebase (not a hotel): ${city.customAddress}`;
+        homebaseLine = `- Homebase (not a hotel): ${staySummary(city)}`;
       }
 
       return `
@@ -263,7 +264,7 @@ export function withHotels(itinerary, formData, homebases = {}) {
       ...day,
       hotel: {
         key: `homebase_${String(day.city).toLowerCase().replace(/[^a-z0-9]+/g, "_")}`,
-        name: isHotel ? city.hotel?.name || "Your hotel" : "Your homebase",
+        name: homebaseName(city),
         address: isHotel ? city.hotel?.address || "" : city.customAddress || "",
         coords,
         location: located ? "verified" : coords ? "estimated" : null,

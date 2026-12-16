@@ -8,6 +8,7 @@ import {
     FlightsAnswer, BudgetAnswer, SplurgeSaveAnswer, InterestsAnswer, ComboAnswer,
 } from './ChatAnswers';
 import { formatTime } from '../TimeSelect';
+import { allStaysBooked } from '../../../shared/stays.js';
 
 // The chat questionnaire's script: the same questions as the old step-by-step form, in the
 // same order, asked one at a time. Each question has a `key` (unique, per city where needed),
@@ -15,7 +16,15 @@ import { formatTime } from '../TimeSelect';
 // assistant's message, and `render(ctx)` for the answer controls. A question is asked when it
 // hasn't been answered yet and its `when` (if any) holds.
 //
-// ctx: { f (form data), update, patchCity, setPref, skipPref, answer(text), forget(predicate), needs }
+// The traveler can also type to the AI trip planner (issue #113). When what they typed fills a
+// question in, its `filled(f)` says so and it's skipped; questions without one (flights, hotel
+// searches...) are always asked with their controls.
+//
+// bot(f, needs, chat): chat is { helpChoosing (they tapped "Help me choose"), afterAi (the AI
+// just replied, so skip the small talk) }
+// ctx: { f (form data), update, patchCity, setPref, skipPref, answer(text), forget(predicate), needs, setHelpChoosing,
+//        comment({ kind, pick, country, after }) (an AI comment on a picked country or city),
+//        ask(text) (sends `text` to the AI trip planner for them), canChat, note(text) }
 
 export const GROUP_TITLES = {
     where: 'Where & when',
@@ -41,12 +50,22 @@ export const VACATION_TYPES = [
 ];
 
 const detailed = (f) => f.preferences.planDetail === 'detailed';
+const has = (f, ...keys) => keys.every((key) => ans(f, key) != null);
 const label = (list, id) => list.find(([k]) => k === id)?.[1] ?? id;
 const fmtDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const indexOf = (key) => Number(key.match(/-(\d+)$/)?.[1]);
-const perCity = /^(city-name|city-dates|more-cities|stay|hotel|address)-\d+$/;
+export const perCity = /^(city-name|city-dates|more-cities|stay|hotel|address|hotel-help|hotel-prefs)-\d+$/;
 
 const YES_NO = [['yes', 'Yes'], ['no', 'No']];
+// What the budget questions offer: lodging only while somewhere isn't booked yet
+const budgetParts = (f) => (allStaysBooked(f.cities) ? BUDGET_PARTS.filter(([id]) => id !== 'lodging') : BUDGET_PARTS);
+// Hotel suggestions for a stay that isn't booked yet: where in the city, and the price range
+const HOTEL_AREAS = [['central', 'The center, near the sights'], ['quiet', 'Quiet, outside the center'], ['nightlife', 'Near nightlife']];
+const HOTEL_PRICES = [['budget', 'Budget 💸'], ['mid', 'Mid-range'], ['luxury', 'Luxury ✨']];
+const HOTEL_AREA_ASK = { central: 'in the center, near the main sights', quiet: 'in a quiet area outside the center', nightlife: 'near the nightlife' };
+const HOTEL_PRICE_ASK = { budget: 'budget', mid: 'mid-range', luxury: 'luxury' };
+const HOTEL_PRICE_ANSWER = { budget: 'Budget', mid: 'Mid-range', luxury: 'Luxury' };
+const STAY_OPTIONS = [['hotel', 'A hotel'], ['rental', 'An Airbnb or rental'], ['friends', 'Friends or family'], ['skip', 'Not booked yet']];
 
 // A 1–5 scale as three taps: one end, in between, the other end
 const scaleOptions = (key) => {
@@ -86,6 +105,12 @@ const travelersText = (t) =>
 
 const listText = (options, ids) => ids.map((id) => label(options, id)).join(', ');
 
+// Not booked after all: the city's stay becomes "Not booked yet"
+const notBooked = (ctx, i) => {
+    ctx.patchCity(i, { homebaseType: 'skip', customKind: null, hotel: { name: '', address: '', coords: null, confirmationCode: '' }, customAddress: '', hotelAddressStatus: 'idle', customAddressStatus: 'idle' });
+    ctx.answer('Not booked yet');
+};
+
 export function buildQuestions(f) {
     const q = [];
     const add = (question) => q.push(question);
@@ -94,29 +119,39 @@ export function buildQuestions(f) {
     add({
         key: 'plan',
         group: 'where',
-        bot: () => "Hi! I'm your TriptAi travel assistant ✈️ Let's plan your trip together. First, how much should I tailor it?",
+        bot: () => "Hi! I'm your TriptAi travel planner ✈️ Do you already know where you'd like to go? Tap an option, or just tell me about your trip.",
         render: (ctx) => (
             <Choices
-                label="Plan detail"
-                options={[['quick', 'Quick plan: just the essentials'], ['detailed', 'Detailed plan: budget, interests, food and more']]}
-                onPick={(id) => { ctx.update({ preferences: { ...ctx.f.preferences, planDetail: id } }); ctx.answer(id === 'quick' ? 'Quick plan' : 'Detailed plan'); }}
+                label="Getting started"
+                options={[['know', 'I know where'], ['help', 'Help me choose'], ['quick', "I'm in a hurry: just the essentials"]]}
+                onPick={(id, text) => {
+                    // In a hurry: a Quick plan (only the essentials). Otherwise the detailed questions too.
+                    ctx.update({ preferences: { ...ctx.f.preferences, planDetail: id === 'quick' ? 'quick' : 'detailed' } });
+                    ctx.setHelpChoosing(id === 'help');
+                    ctx.answer(id === 'quick' ? "I'm in a hurry" : text);
+                }}
             />
         ),
     });
     add({
         key: 'country',
         group: 'where',
-        bot: () => 'Where are you headed? 🌍',
+        filled: (x) => !!x.country,
+        bot: (x, needs, chat = {}) =>
+            chat.helpChoosing && !chat.afterAi
+                ? "Happy to help! Tell me what you're after (the weather, food, beaches or cities, when you're going, your budget) and I'll suggest a few places. Or pick a country below if one comes to mind."
+                : 'Where are you headed? 🌍',
         render: (ctx) => (
             <CountryAnswer
                 initial={ctx.f.country}
                 onSend={(country) => {
                     if (country !== ctx.f.country) {
                         // New destination: its cities and stays need asking again
-                        ctx.update({ country, cities: ctx.f.cities.map((c) => ({ ...c, name: '', homebaseType: null, hotel: { name: '', address: '' }, customAddress: '', hotelAddressStatus: 'idle', customAddressStatus: 'idle' })) });
-                        ctx.forget((k) => /^(city-name|stay|hotel|address)-\d+$/.test(k));
+                        ctx.update({ country, cities: ctx.f.cities.map((c) => ({ ...c, name: '', homebaseType: null, customKind: null, hotel: { name: '', address: '' }, customAddress: '', hotelAddressStatus: 'idle', customAddressStatus: 'idle' })) });
+                        ctx.forget((k) => /^(city-name|stay|hotel|address|hotel-help|hotel-prefs)-\d+$/.test(k));
                     }
                     ctx.answer(country);
+                    ctx.comment({ kind: 'country', pick: country, country });
                 }}
             />
         ),
@@ -126,14 +161,25 @@ export function buildQuestions(f) {
         add({
             key: `city-name-${i}`,
             group: 'where',
-            bot: () => (i === 0 ? `${f.country}, great choice! Which city are you starting in?` : 'Which city is next?'),
+            filled: (x) => !!x.cities[i]?.name,
+            bot: (x, needs, chat = {}) =>
+                i > 0 ? 'Which city is next?' : chat.afterAi ? `Which city in ${f.country} are you starting in?` : `${f.country}, great choice! Which city are you starting in?`,
             render: (ctx) => (
-                <CityAnswer country={ctx.f.country} initial={city.name} onSend={(name) => { ctx.patchCity(i, { name }); ctx.answer(name); }} />
+                <CityAnswer
+                    country={ctx.f.country}
+                    initial={city.name}
+                    onSend={(name) => {
+                        ctx.patchCity(i, { name });
+                        ctx.answer(name);
+                        ctx.comment({ kind: 'city', pick: name, country: ctx.f.country, after: i > 0 ? ctx.f.cities[i - 1]?.name : null });
+                    }}
+                />
             ),
         });
         add({
             key: `city-dates-${i}`,
             group: 'where',
+            filled: (x) => !!(x.cities[i]?.checkIn && x.cities[i]?.checkOut),
             bot: () => `When will you be in ${city.name}? 📅`,
             render: (ctx) => (
                 <DatesAnswer
@@ -143,9 +189,117 @@ export function buildQuestions(f) {
                 />
             ),
         });
+        // Where they're staying, right after the city's dates. Addresses are optional.
+        add({
+            key: `stay-${i}`,
+            group: 'stay',
+            filled: (x) => !!x.cities[i]?.homebaseType,
+            bot: () => `Where are you staying in ${city.name}? 🏨`,
+            render: (ctx) => (
+                <Choices
+                    label="Where you're staying"
+                    options={STAY_OPTIONS}
+                    onPick={(id, text) => {
+                        const custom = id === 'rental' || id === 'friends';
+                        ctx.patchCity(i, {
+                            homebaseType: custom ? 'custom' : id,
+                            customKind: custom ? id : null,
+                            wantsHotelIdeas: null,
+                            ...(id !== 'hotel' ? { hotel: { name: '', address: '', coords: null, confirmationCode: '' }, hotelAddressStatus: 'idle', hotelAddressSkipped: false } : {}),
+                            ...(!custom ? { customAddress: '', customAddressStatus: 'idle' } : {}),
+                        });
+                        ctx.forget((k) => [`hotel-${i}`, `address-${i}`, `hotel-help-${i}`, `hotel-prefs-${i}`].includes(k));
+                        ctx.answer(text);
+                    }}
+                />
+            ),
+        });
+        add({
+            key: `hotel-${i}`,
+            group: 'stay',
+            when: () => city.homebaseType === 'hotel',
+            // A hotel named in the chat (or chosen from its ideas) with its address found on the map,
+            // or without one when they'd rather not give it
+            filled: (x) => !!x.cities[i]?.hotel?.name && (x.cities[i].hotelAddressStatus === 'valid' || !!x.cities[i].hotelAddressSkipped),
+            bot: (x, needs, chat = {}) =>
+                !city.hotel?.name
+                    ? `Which hotel in ${city.name}? Search for it, or just type its name.`
+                    : chat.afterAi
+                        ? 'You can add the address here too, or tap Send to skip it 👇'
+                        : `Want to add ${city.hotel.name}'s address? Type it here or in the chat, or tap Send to skip it.`,
+            render: (ctx) => (
+                <HotelAnswer
+                    city={city}
+                    country={ctx.f.country}
+                    onSend={(patch) => { ctx.patchCity(i, patch); ctx.answer(patch.hotel.name); }}
+                    onSkip={() => notBooked(ctx, i)}
+                />
+            ),
+        });
+        add({
+            key: `address-${i}`,
+            group: 'stay',
+            when: () => city.homebaseType === 'custom',
+            bot: () =>
+                city.customKind === 'friends'
+                    ? "Want to add the address where you're staying? It's optional, but it helps me plan each day's route around it."
+                    : "Want to add your Airbnb's address? It's optional, but it helps me plan each day's route around it.",
+            render: (ctx) => (
+                <AddressAnswer
+                    initial={city.customAddress}
+                    onSend={(patch) => { ctx.patchCity(i, patch); ctx.answer(patch.customAddress); }}
+                    onSkip={() => { ctx.patchCity(i, { customAddress: '', customAddressStatus: 'idle', customCoords: null }); ctx.answer('Skip the address'); }}
+                    skipLabel="Skip"
+                />
+            ),
+        });
+        // Not booked yet: hotel ideas from the AI trip planner, if they'd like some
+        add({
+            key: `hotel-help-${i}`,
+            group: 'stay',
+            when: () => city.homebaseType === 'skip',
+            bot: () => `OK! Do you need some hotel suggestions for ${city.name}?`,
+            render: (ctx) => (
+                <Choices
+                    label="Hotel suggestions"
+                    options={[['yes', 'Yes, suggest some'], ['no', 'No thanks']]}
+                    onPick={(id, text) => {
+                        if (id === 'yes' && !ctx.canChat) {
+                            ctx.answer(text);
+                            ctx.note("Hotel suggestions aren't available right now, so I'll ask what you're looking for later on. You can also search for hotels when you book.");
+                            return;
+                        }
+                        ctx.patchCity(i, { wantsHotelIdeas: id === 'yes' });
+                        ctx.answer(text);
+                    }}
+                />
+            ),
+        });
+        add({
+            key: `hotel-prefs-${i}`,
+            group: 'stay',
+            when: () => city.homebaseType === 'skip' && city.wantsHotelIdeas === true,
+            bot: () => `Great! What kind of hotel are you after in ${city.name}?`,
+            render: (ctx) => (
+                <ComboAnswer
+                    label="Hotel ideas"
+                    parts={[
+                        { id: 'area', label: 'Where in the city?', kind: 'single', required: true, options: HOTEL_AREAS, initial: ans(ctx.f, 'areaVibe') },
+                        { id: 'price', label: 'Price range', kind: 'single', required: true, options: HOTEL_PRICES, initial: null },
+                    ]}
+                    onDone={(v) => {
+                        // Also the lodging preferences, so they aren't asked again later
+                        savePrefs(ctx, { lodgingType: 'hotel', areaVibe: v.area });
+                        ctx.answer(`${HOTEL_PRICE_ANSWER[v.price]} · ${label(HOTEL_AREAS, v.area)}`);
+                        ctx.ask(`Can you suggest a few ${HOTEL_PRICE_ASK[v.price]} hotels in ${city.name}, ${HOTEL_AREA_ASK[v.area]}?`);
+                    }}
+                />
+            ),
+        });
         add({
             key: `more-cities-${i}`,
             group: 'where',
+            filled: (x) => !!x.cities[i + 1]?.name,
             bot: () => 'Are you visiting any other cities on this trip?',
             render: (ctx) => (
                 <Choices
@@ -155,7 +309,7 @@ export function buildQuestions(f) {
                         if (id === 'more') {
                             if (!ctx.f.cities[i + 1]) {
                                 ctx.update({
-                                    cities: [...ctx.f.cities, { name: '', checkIn: '', checkOut: '', homebaseType: null, hotel: { name: '', address: '' }, customAddress: '', hotelAddressStatus: 'idle', customAddressStatus: 'idle' }],
+                                    cities: [...ctx.f.cities, { name: '', checkIn: '', checkOut: '', homebaseType: null, customKind: null, hotel: { name: '', address: '' }, customAddress: '', hotelAddressStatus: 'idle', customAddressStatus: 'idle' }],
                                 });
                             }
                         } else {
@@ -174,6 +328,7 @@ export function buildQuestions(f) {
         key: 'timing',
         group: 'where',
         when: detailed,
+        filled: (x) => has(x, 'arrivalTime', 'departureTime'),
         bot: () => "A few quick details about your travel days, so day 1 isn't overpacked:",
         render: (ctx) => (
             <ComboAnswer
@@ -207,69 +362,12 @@ export function buildQuestions(f) {
         ),
     });
 
-    // ---- Where you'll stay ----
-    f.cities.forEach((city, i) => {
-        add({
-            key: `stay-${i}`,
-            group: 'stay',
-            bot: () => `Where are you staying in ${city.name}? 🏨 I'll plan each day's route around it.`,
-            render: (ctx) => (
-                <Choices
-                    label="Where you're staying"
-                    options={[['hotel', 'A hotel'], ['custom', 'Another address'], ['skip', 'Not booked yet']]}
-                    onPick={(id, text) => {
-                        ctx.patchCity(i, { homebaseType: id });
-                        ctx.forget((k) => k === `hotel-${i}` || k === `address-${i}`);
-                        ctx.answer(text);
-                    }}
-                />
-            ),
-        });
-        add({
-            key: `hotel-${i}`,
-            group: 'stay',
-            when: () => city.homebaseType === 'hotel',
-            bot: () => 'Which hotel?',
-            render: (ctx) => (
-                <HotelAnswer city={city} country={ctx.f.country} onSend={(patch) => { ctx.patchCity(i, patch); ctx.answer(patch.hotel.name); }} />
-            ),
-        });
-        add({
-            key: `address-${i}`,
-            group: 'stay',
-            when: () => city.homebaseType === 'custom',
-            bot: () => "What's the address?",
-            render: (ctx) => (
-                <AddressAnswer initial={city.customAddress} onSend={(patch) => { ctx.patchCity(i, patch); ctx.answer(patch.customAddress); }} />
-            ),
-        });
-    });
-    const anySkipped = (x) => detailed(x) && x.cities.some((c) => c.homebaseType === 'skip');
-    add({
-        key: 'lodging',
-        group: 'stay',
-        when: anySkipped,
-        bot: () => "Since you haven't booked everywhere yet, what are you looking for?",
-        render: (ctx) => (
-            <ComboAnswer
-                label="Lodging"
-                parts={[
-                    { id: 'lodgingType', label: 'Kind of place', kind: 'single', options: LODGING_TYPES, initial: ans(ctx.f, 'lodgingType') },
-                    { id: 'areaVibe', label: 'Area', kind: 'single', options: AREA_VIBES, initial: ans(ctx.f, 'areaVibe') },
-                ]}
-                onDone={(v) => {
-                    savePrefs(ctx, v);
-                    ctx.answer(summary([v.lodgingType && label(LODGING_TYPES, v.lodgingType), v.areaVibe && `${label(AREA_VIBES, v.areaVibe).toLowerCase()} area`]));
-                }}
-            />
-        ),
-    });
-
     // ---- Who's going & budget ----
     add({
         key: 'who',
         group: 'group',
         when: detailed,
+        filled: (x) => has(x, 'groupType', 'travelers'),
         bot: () => "Who's coming along? 👯",
         render: (ctx) => (
             <ComboAnswer
@@ -295,9 +393,14 @@ export function buildQuestions(f) {
         key: 'budget',
         group: 'group',
         when: detailed,
-        bot: () => "What's your budget? A rough range is plenty 💸",
+        filled: (x) => has(x, 'budget'),
+        bot: (x) =>
+            allStaysBooked(x.cities)
+                ? "Your stays are sorted 🙌 What's your budget for the rest of the trip (food, activities, getting around)? A rough range is plenty 💸"
+                : "What's your budget? A rough range is plenty 💸",
         render: (ctx) => (
             <BudgetAnswer
+                parts={budgetParts(ctx.f)}
                 initial={ctx.f.preferences.budget.value}
                 initialCovers={ans(ctx.f, 'budgetCovers') || []}
                 onDone={(v, covers) => {
@@ -311,6 +414,28 @@ export function buildQuestions(f) {
             />
         ),
     });
+    const anySkipped = (x) => detailed(x) && x.cities.some((c) => c.homebaseType === 'skip');
+    add({
+        key: 'lodging',
+        group: 'group',
+        when: anySkipped,
+        filled: (x) => has(x, 'lodgingType', 'areaVibe'),
+        bot: () => "Since you haven't booked everywhere you're staying yet, what kind of place are you looking for?",
+        render: (ctx) => (
+            <ComboAnswer
+                label="Lodging"
+                parts={[
+                    { id: 'lodgingType', label: 'Kind of place', kind: 'single', options: LODGING_TYPES, initial: ans(ctx.f, 'lodgingType') },
+                    { id: 'areaVibe', label: 'Area', kind: 'single', options: AREA_VIBES, initial: ans(ctx.f, 'areaVibe') },
+                ]}
+                onDone={(v) => {
+                    savePrefs(ctx, v);
+                    ctx.answer(summary([v.lodgingType && label(LODGING_TYPES, v.lodgingType), v.areaVibe && `${label(AREA_VIBES, v.areaVibe).toLowerCase()} area`]));
+                }}
+            />
+        ),
+    });
+
     add({
         key: 'splurgeSave',
         group: 'group',
@@ -318,6 +443,7 @@ export function buildQuestions(f) {
         bot: () => 'Anything you want to splurge or save on?',
         render: (ctx) => (
             <SplurgeSaveAnswer
+                parts={budgetParts(ctx.f)}
                 initial={ctx.f.preferences.splurgeSave.value}
                 onDone={(v) => {
                     ctx.setPref('splurgeSave', v);
@@ -332,6 +458,7 @@ export function buildQuestions(f) {
     add({
         key: 'style',
         group: 'style',
+        filled: (x) => !!(x.travelStyle && x.vacationType),
         bot: () => "Let's get your pace right. What's your travel style?",
         render: (ctx) => (
             <ComboAnswer
@@ -366,6 +493,7 @@ export function buildQuestions(f) {
         key: 'interests',
         group: 'interests',
         when: detailed,
+        filled: (x) => has(x, 'interests'),
         bot: () => 'Now the fun part! What are you into? 🎉',
         render: (ctx) => (
             <InterestsAnswer
@@ -382,6 +510,7 @@ export function buildQuestions(f) {
         key: 'sights',
         group: 'interests',
         when: detailed,
+        filled: (x) => has(x, 'touristy', 'mustDo'),
         bot: () => 'What kind of sightseeing are you after?',
         render: (ctx) => (
             <ComboAnswer
@@ -402,6 +531,7 @@ export function buildQuestions(f) {
         key: 'food',
         group: 'interests',
         when: detailed,
+        filled: (x) => has(x, 'diningStyle', 'foodAdventure'),
         bot: (x, needs) =>
             `Let's talk food 🍜${needs.dietary.length ? ` I'll keep your dietary needs from your profile in mind (${needs.dietary.join(', ')}).` : ''}`,
         render: (ctx) => (
@@ -430,6 +560,7 @@ export function buildQuestions(f) {
         key: 'gettingAround',
         group: 'around',
         when: detailed,
+        filled: (x) => has(x, 'transport', 'maxWalking'),
         bot: (x, needs) =>
             `Almost done! ${needs.mobility.length ? `I'll plan around the accessibility needs on your profile (${needs.mobility.join(', ')}). ` : ''}How do you like to get around? 🚇`,
         render: (ctx) => (
@@ -455,6 +586,7 @@ export function buildQuestions(f) {
         key: 'extras',
         group: 'around',
         when: detailed,
+        filled: (x) => has(x, 'language', 'weather'),
         bot: () => 'A few extras to make it feel like your trip:',
         render: (ctx) => {
             const occasion = ans(ctx.f, 'occasion');
