@@ -1,7 +1,7 @@
 // Locating the traveler's hotel or homebase (issue #35): saved coordinates first, then the
 // address, then (for hotels) the hotel's name. fetch is mocked.
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
-import { locateHomebase, geocodePlace, sameName, foodPlacesNearby, foodPlaceDetails } from "./geoapify.js";
+import { locateHomebase, geocodePlace, geocodeCity, sameName, foodPlacesNearby, foodPlaceDetails } from "./geoapify.js";
 
 const answers = [];
 const fetchMock = vi.fn(async (url) => ({ json: async () => answers.shift()?.(url) ?? { results: [] } }));
@@ -151,5 +151,21 @@ describe("foodPlaceDetails (issue #158)", () => {
     expect(await foodPlaceDetails({ name: "Tsushima", coords: [35.7, 139.8] }, "key")).toBeNull();
     answers.push(() => ({ features: [{ properties: { name: "Tsushima", website: "javascript:alert(1)" } }] }));
     expect((await foodPlaceDetails({ name: "Tsushima", coords: [35.7, 139.8] }, "key")).website).toBeNull();
+  });
+});
+
+describe("geocodeCity", () => {
+  test("searches only within the trip's country (San José, Costa Rica isn't San Jose, California)", async () => {
+    answers.push(() => ({ results: [{ lat: 9.933, lon: -84.08 }] }));
+    expect(await geocodeCity("San José", "Costa Rica", "key")).toEqual({ lat: 9.933, lon: -84.08 });
+    const url = new URL(fetchMock.mock.calls[0][0]);
+    expect(url.searchParams.get("filter")).toBe("countrycode:cr");
+    expect(url.searchParams.get("type")).toBe("city");
+  });
+
+  test("a country we don't know isn't filtered", async () => {
+    answers.push(() => ({ results: [] }));
+    expect(await geocodeCity("Somewhere", "Atlantis", "key")).toBeNull();
+    expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get("filter")).toBeNull();
   });
 });
