@@ -9,7 +9,7 @@ import { useAuth } from "../context/AuthContext";
 import { useJoinTrip } from "../hooks/useCrew";
 import { getInvite } from "../utils/aiService";
 import { supabase } from "../utils/supabase";
-import { getCountryFlagOnly } from "../utils/countryFlags";
+import { getCountryFlagOnly } from "../../shared/countryFlags";
 import { formatRange } from "../utils/calendar";
 
 // Invite link landing page (/join/:token), open without signing in. Signed-in users join as

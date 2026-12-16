@@ -1,7 +1,7 @@
 import { Lightbulb } from "lucide-react";
 import { Link } from "react-router-dom";
 import TripThumb from "./TripThumb";
-import { getCountryFlagOnly } from "../../utils/countryFlags";
+import { getCountryFlagOnly } from "../../../shared/countryFlags";
 import { FEATURED_DESTINATIONS } from "../../data/destinationImages";
 
 // Small round badge for a section heading: a solid white icon in a dark slate circle. Line-only

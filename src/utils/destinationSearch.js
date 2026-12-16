@@ -1,7 +1,7 @@
 // Search over the destination list (countries and territories), shared by the trip
 // destination picker and the home-country menu
-import { COUNTRIES, DESTINATION_ALIASES } from "../data/countriesAndCities";
-import { countryNameForCode } from "./countryFlags";
+import { COUNTRIES, DESTINATION_ALIASES } from "../../shared/countriesAndCities";
+import { countryNameForCode } from "../../shared/countryFlags";
 
 // Lowercase, strip accents and periods: "Curaçao" -> "curacao", "U.S." -> "us"
 export const normalize = (s) =>

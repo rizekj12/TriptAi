@@ -1,5 +1,5 @@
 import { homebaseName } from "../shared/stays.js";
-import { countryCode } from "../src/utils/countryFlags.js";
+import { countryCode } from "../shared/countryFlags.js";
 import { placePhoto } from "./placePhotos.js";
 // Geoapify geocoding helpers (https://apidocs.geoapify.com/docs/geocoding/)
 const GEOCODE_URL = "https://api.geoapify.com/v1/geocode/search";

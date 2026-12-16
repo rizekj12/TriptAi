@@ -1,4 +1,4 @@
-// ISO 3166-1 alpha-2 codes for every destination in src/data/countriesAndCities.js,
+// ISO 3166-1 alpha-2 codes for every destination in shared/countriesAndCities.js,
 // keyed by lowercase name (plus a few common aliases). Used for flag emoji.
 const COUNTRY_CODES = {
   afghanistan: "AF", albania: "AL", algeria: "DZ", andorra: "AD", angola: "AO",
