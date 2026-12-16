@@ -28,9 +28,11 @@ describe("buildPrompt", () => {
     const data = formData();
     data.cities.push({ name: "Kyoto", checkIn: "2030-04-05", checkOut: "2030-04-07", homebaseType: "custom", customAddress: "Friend's flat, Kyoto" });
     data.cities.push({ name: "Osaka", checkIn: "2030-04-07", checkOut: "2030-04-08", homebaseType: "none" });
+    data.cities.push({ name: "Nara", checkIn: "2030-04-08", checkOut: "2030-04-09", homebaseType: "custom", customKind: "friends", customAddress: "" });
     const prompt = buildPrompt(data);
-    expect(prompt).toContain("Homebase (not a hotel): Friend's flat, Kyoto");
+    expect(prompt).toContain("Homebase (not a hotel): Their own place, Friend's flat, Kyoto");
     expect(prompt).toContain("Homebase: none provided");
+    expect(prompt).toContain("Homebase (not a hotel): Friends or family (address not given)");
   });
 });
 

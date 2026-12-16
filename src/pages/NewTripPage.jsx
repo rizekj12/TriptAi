@@ -50,6 +50,7 @@ export default function NewTripPage() {
     <div>
       <TripQuestionnaire
         key={draftId ?? "new"}
+        tripId={draftId}
         onComplete={handleComplete}
         isGenerating={startGeneration.isPending}
         initialFormData={draft.data?.itinerary_data?._form_data || null}

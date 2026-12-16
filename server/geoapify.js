@@ -1,3 +1,5 @@
+import { homebaseName } from "../shared/stays.js";
+import { countryCode } from "../src/utils/countryFlags.js";
 import { placePhoto } from "./placePhotos.js";
 // Geoapify geocoding helpers (https://apidocs.geoapify.com/docs/geocoding/)
 const GEOCODE_URL = "https://api.geoapify.com/v1/geocode/search";
@@ -25,9 +27,15 @@ async function rateLimitedFetchJson(url) {
 }
 
 // Center of a city as { lat, lon }, or null if Geoapify can't find it
+// Searched only within the trip's country when it's one we know: otherwise "San José, Costa
+// Rica" finds San Jose, California.
 export async function geocodeCity(city, country, apiKey) {
   const text = [city, country].filter(Boolean).join(", ");
-  const url = `${GEOCODE_URL}?text=${encodeURIComponent(text)}&type=city&format=json&apiKey=${apiKey}`;
+  const code = countryCode(country);
+  const url =
+    `${GEOCODE_URL}?text=${encodeURIComponent(text)}&type=city&format=json` +
+    (code ? `&filter=countrycode:${code.toLowerCase()}` : "") +
+    `&apiKey=${apiKey}`;
   const data = await rateLimitedFetchJson(url);
   const result = data.results?.[0];
   return result ? { lat: result.lat, lon: result.lon } : null;
@@ -117,7 +125,7 @@ export async function locateHomebase(cityForm, apiKey, { country } = {}) {
   const { homebaseType, hotel, customAddress, customCoords, name: cityName } = cityForm || {};
   if (homebaseType !== "hotel" && homebaseType !== "custom") return null;
   const isHotel = homebaseType === "hotel";
-  const homebase = (coords) => ({ type: homebaseType, name: isHotel ? hotel?.name || "Your hotel" : "Your homebase", coords });
+  const homebase = (coords) => ({ type: homebaseType, name: homebaseName(cityForm), coords });
 
   const saved = isHotel ? hotel?.coords : customCoords;
   if (validCoords(saved)) return homebase(saved);
@@ -139,6 +147,16 @@ export async function locateHomebase(cityForm, apiKey, { country } = {}) {
     if (match) return homebase(match.coords);
   }
   return null;
+}
+
+// Checks an address typed by a traveler: { valid, lat, lon, formatted }. Valid means precise
+// enough to pin (not just a country or state) with the geocoder's confidence at least 0.4.
+export async function checkAddress(address, apiKey) {
+  const url = `${GEOCODE_URL}?text=${encodeURIComponent(address)}&format=json&apiKey=${apiKey}`;
+  const result = (await rateLimitedFetchJson(url)).results?.[0];
+  const confidence = result?.rank?.confidence ?? 0;
+  const tooVague = !result || ["country", "state"].includes(result.result_type);
+  return { valid: !tooVague && confidence >= 0.4, lat: result?.lat, lon: result?.lon, formatted: result?.formatted };
 }
 
 // locateHomebase for every city in a trip: { [city]: homebase | null }. Never throws; a city
@@ -254,6 +272,18 @@ const webUrl = (w) => {
     return null;
   }
 };
+// A hotel's website from the map (the hotel at `coords` called `name`), or null
+export async function hotelWebsite({ name, coords }, apiKey) {
+  const [lat, lon] = coords;
+  const url =
+    `https://api.geoapify.com/v2/places?categories=accommodation` +
+    `&filter=circle:${lon},${lat},100&bias=proximity:${lon},${lat}&limit=10&apiKey=${apiKey}`;
+  const data = await rateLimitedFetchJson(url);
+  const names = (p) => [p.name, p.name_international?.en, p.datasource?.raw?.["name:en"]].filter(Boolean);
+  const p = (data.features || []).map((f) => f.properties || {}).find((x) => names(x).some((n) => sameName(name, n)));
+  return webUrl(p?.website || p?.contact?.website || p?.datasource?.raw?.website);
+}
+
 export async function foodPlaceDetails({ name, coords }, apiKey) {
   const [lat, lon] = coords;
   const url =

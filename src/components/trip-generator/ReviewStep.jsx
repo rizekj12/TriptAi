@@ -1,3 +1,4 @@
+import { CUSTOM_KINDS } from '../../../shared/stays.js';
 import React from 'react';
 import { MapPin, Calendar, Hotel, User, Edit2, Plane, Users, Heart, Bus } from 'lucide-react';
 import { getFlights, hasDetails } from '../../utils/reservations';
@@ -180,8 +181,8 @@ export default function ReviewStep({ formData, steps = [], onEdit }) {
                             )}
                             {city.homebaseType === 'custom' && (
                                 <>
-                                    <p className="font-medium text-gray-800">Custom address</p>
-                                    <p className="text-sm text-gray-600">{city.customAddress}</p>
+                                    <p className="font-medium text-gray-800">{CUSTOM_KINDS[city.customKind] || 'Custom address'}</p>
+                                    <p className="text-sm text-gray-600">{city.customAddress || 'No address added'}</p>
                                 </>
                             )}
                             {city.homebaseType === 'skip' && (

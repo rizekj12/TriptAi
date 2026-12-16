@@ -8,7 +8,8 @@ export async function apiJson(method, path, body, options) {
 }
 
 // Calls our Express API, with the user's login token when `auth` is set. Returns the
-// Response if it succeeded; otherwise throws with the server's error message.
+// Response if it succeeded; otherwise throws with the server's error message (and its whole
+// error body as `err.data`).
 // A Blob/File `body` is sent as is (file uploads), anything else as JSON. `headers` adds more.
 export async function apiRequest(method, path, body, { auth = false, headers: extraHeaders = {} } = {}) {
   const isFile = typeof Blob !== "undefined" && body instanceof Blob;
@@ -31,8 +32,9 @@ export async function apiRequest(method, path, body, { auth = false, headers: ex
   }
 
   if (!response.ok) {
-    const { error } = await response.json().catch(() => ({}));
-    throw Object.assign(new Error(error || `Request failed (${response.status})`), { status: response.status });
+    // The whole error body comes along as `data`, for routes that say more than a message
+    const data = await response.json().catch(() => ({}));
+    throw Object.assign(new Error(data.error || `Request failed (${response.status})`), { status: response.status, data });
   }
   return response;
 }
