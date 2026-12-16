@@ -19,6 +19,7 @@ import { registerTripPhotoRoutes } from "./tripPhotos.js";
 import { registerAccountRoutes } from "./account.js";
 import { registerCityImageRoutes } from "./cityImages.js";
 import { registerDayFoodRoutes } from "./dayFood.js";
+import { registerIntakeRoutes } from "./intakeChat.js";
 import { registerSavedTravelerRoutes } from "./savedTravelers.js";
 import { registerCollaborationRoutes } from "./collaboration.js";
 import { canEditRole } from "../shared/collab.js";
@@ -150,6 +151,14 @@ registerDayFoodRoutes(app, {
   anthropicKey: ANTHROPIC_API_KEY,
   geoapifyKey: process.env.GEOAPIFY_API_KEY,
   middleware: [guards.limits.ai, guards.requireUser, guards.dailyAi("food_spots")],
+});
+// The AI trip-planning chat (issue #113): its own per-minute limit; the per-chat and daily
+// limits are checked in intakeChat.js
+registerIntakeRoutes(app, {
+  supabaseUrl: SUPABASE_URL,
+  serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  anthropicKey: ANTHROPIC_API_KEY,
+  middleware: [guards.limits.chat, guards.requireUser],
 });
 registerCollaborationRoutes(app, {
   supabaseUrl: SUPABASE_URL,

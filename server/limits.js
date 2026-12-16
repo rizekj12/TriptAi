@@ -92,6 +92,8 @@ export function createGuards({
     public: limiter(60 * 1000, 30, "Too many requests. Please wait a minute and try again."),
     // Joining or asking to join a trip by invite link
     join: limiter(60 * 60 * 1000, 10, "Too many join requests. Please try again later."),
+    // The AI trip-planning chat (issue #113); its daily allowance is in server/intakeChat.js
+    chat: limiter(60 * 1000, 10, "You're sending messages quickly. Please wait a moment and try again."),
   };
 
   // Uses up one of the user's itinerary generations for the next 24 hours (rolling).

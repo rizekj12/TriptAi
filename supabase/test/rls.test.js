@@ -41,6 +41,8 @@ const TABLES = {
   city_images: { where: "true", set: "city", row: { key: "x|y", city: "x", status: "none" } },
   trip_comments: { where: `trip_id = '${TRIP}'`, set: "body", row: { trip_id: TRIP, user_id: B, target: "stop", target_key: "k", body: "hi" } },
   ai_calls: { where: `user_id = '${A}'`, set: "kind", row: { user_id: A, kind: "events" } },
+  intake_chats: { where: `user_id = '${A}'`, set: "user_turns", row: { user_id: A } },
+  intake_turns: { where: `user_id = '${A}'`, set: "tokens", row: { user_id: A } },
 };
 
 // Only the given columns, so the rest get their defaults
@@ -73,6 +75,8 @@ beforeAll(async () => {
     insert into trip_suggestions (trip_id, suggested_by, suggested_by_name, day_key, place) values ('${TRIP}', '${A}', 'A', 'd1', '{}');
     insert into trip_comments (trip_id, user_id, target, target_key, body) values ('${TRIP}', '${A}', 'stop', 'k', 'Book ahead');
     insert into ai_calls (user_id, kind, trip_id) values ('${A}', 'events', '${TRIP}');
+    insert into intake_chats (user_id, transcript) values ('${A}', '[{"role":"user","text":"Lisbon in May"}]');
+    insert into intake_turns (user_id, tokens) values ('${A}', 4300);
     insert into food_spot_cache (country, city, spots) values ('Portugal', 'Lisbon', '[]');
     insert into city_images (key, city, country, status, hero_url) values ('lisbon|portugal', 'Lisbon', 'Portugal', 'ok', 'https://images.unsplash.com/x');
     insert into storage.objects (bucket_id, name) values
