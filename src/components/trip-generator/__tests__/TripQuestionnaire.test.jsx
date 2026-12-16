@@ -2,8 +2,8 @@
 // The chat questionnaire: the assistant asks the old form's questions one at a time, answers
 // are taps or small inline cards, and it sends the same form data the old form did (Quick vs
 // Detailed plans, "No preference", old drafts, Edit from the review)
-import { describe, test, expect, vi, beforeAll } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { describe, test, expect, vi, beforeAll, beforeEach } from "vitest";
+import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 vi.mock("../../../hooks/useProfile", () => ({
@@ -14,6 +14,8 @@ vi.mock("../DestinationPicker", () => ({
     <button type="button" onClick={() => onChange("Japan")}>{value || "Pick Japan"}</button>
   ),
 }));
+vi.mock("../../../utils/intakeChat", () => ({ startIntakeChat: vi.fn(), sendIntakeTurn: vi.fn() }));
+const { startIntakeChat, sendIntakeTurn } = await import("../../../utils/intakeChat");
 const TripQuestionnaire = (await import("../TripQuestionnaire")).default;
 
 beforeAll(() => {
@@ -65,8 +67,8 @@ const startTrip = (plan) => {
 describe("TripQuestionnaire chat", () => {
   test("a Quick plan asks only the essentials and sends the form data", () => {
     const onComplete = setup();
-    expect(screen.getByText(/I'm your TriptAi travel assistant/)).toBeInTheDocument();
-    startTrip(/Quick plan/);
+    expect(screen.getByText(/I'm your TriptAi travel planner/)).toBeInTheDocument();
+    startTrip(/in a hurry/);
     tap("No, that's all");
     expect(screen.getByText(/flights booked/)).toBeInTheDocument();
     tap("Not yet");
@@ -87,15 +89,15 @@ describe("TripQuestionnaire chat", () => {
 
   test("answers show as chat bubbles", () => {
     setup();
-    startTrip(/Quick plan/);
-    expect(screen.getByText("Quick plan")).toBeInTheDocument();
+    startTrip(/in a hurry/);
+    expect(screen.getByText("I'm in a hurry")).toBeInTheDocument();
     expect(screen.getByText("Tokyo")).toBeInTheDocument();
     expect(screen.getByText("Apr 1 to Apr 4")).toBeInTheDocument();
   });
 
   test("dates must be in order before they can be sent", () => {
     setup();
-    tap(/Quick plan/);
+    tap(/in a hurry/);
     tap("Pick Japan");
     tap("Send");
     fireEvent.change(screen.getByLabelText("City name"), { target: { value: "Tokyo" } });
@@ -108,7 +110,7 @@ describe("TripQuestionnaire chat", () => {
 
   test("a second city gets its own name, dates and stay questions", () => {
     const onComplete = setup();
-    startTrip(/Quick plan/);
+    startTrip(/in a hurry/);
     tap("Add another city");
     expect(screen.getByText("Which city is next?")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("City name"), { target: { value: "Kyoto" } });
@@ -174,7 +176,7 @@ describe("TripQuestionnaire chat", () => {
 
   test("tapping an earlier answer asks it again", () => {
     const onComplete = setup();
-    startTrip(/Quick plan/);
+    startTrip(/in a hurry/);
     tap("No, that's all");
     tap("Not yet");
     tap("Not booked yet");
@@ -207,5 +209,110 @@ describe("TripQuestionnaire chat", () => {
     expect(preferences.foodAdventure).toEqual({ value: 5, noPreference: false });
     expect(preferences.foodExperiences).toBe(true);
     expect(preferences.mustDo.noPreference).toBe(true);
+  });
+});
+
+// Typing to the AI trip planner (issue #113). The server is mocked: these check what's sent,
+// how the AI's updates fill the trip in, and the limits.
+describe("TripQuestionnaire typing to the AI", () => {
+  const reply = (over = {}) => ({ reply: "Lovely!", choices: [], updates: {}, changed: [], onTopic: true, paused: false, turnsLeft: 39, wrapUp: false, ...over });
+  const type = (text) => {
+    fireEvent.change(screen.getByLabelText("Message your trip planner"), { target: { value: text } });
+    tap("Send message");
+  };
+
+  beforeEach(() => {
+    startIntakeChat.mockReset().mockResolvedValue({ chatId: "chat-1", turnsLeft: 40 });
+    sendIntakeTurn.mockReset();
+  });
+
+  test("what's typed fills the trip in, and the questions it covered are skipped", async () => {
+    sendIntakeTurn.mockResolvedValue(reply({
+      reply: "Tokyo in April is cherry blossom season! 🌸",
+      updates: { country: "Japan", cities: [{ name: "Tokyo", check_in: "2030-04-01", check_out: "2030-04-04", stay: null }], travel_style: "early_bird" },
+    }));
+    const onComplete = setup();
+    type("Japan! Tokyo from April 1 to 4, 2030. We're early birds");
+
+    expect(await screen.findByText(/cherry blossom season/)).toBeInTheDocument();
+    expect(screen.getByText("Japan! Tokyo from April 1 to 4, 2030. We're early birds")).toBeInTheDocument();
+    expect(startIntakeChat).toHaveBeenCalledWith(null);
+    const [chatId, body] = sendIntakeTurn.mock.calls[0];
+    expect(chatId).toBe("chat-1");
+    expect(body.text).toBe("Japan! Tokyo from April 1 to 4, 2030. We're early birds");
+    expect(body.remaining.slice(0, 2)).toEqual(["plan", "country"]);
+    expect(body.recent).toEqual([{ role: "assistant", text: expect.stringMatching(/Do you already know where/) }]);
+
+    // Country, Tokyo and its dates are in: next is whether there are more cities
+    expect(screen.getByText("Are you visiting any other cities on this trip?")).toBeInTheDocument();
+    tap("No, that's all");
+    // A detailed plan (typing counts as one): its travel-day details come next
+    expect(screen.getByText(/details about your travel days/)).toBeInTheDocument();
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  test("a side question keeps the question it interrupted, and the AI's suggestions send as messages", async () => {
+    sendIntakeTurn
+      .mockResolvedValueOnce(reply({ reply: "Somewhere warm in March? A few ideas:", choices: ["Mexico", "Thailand"] }))
+      .mockResolvedValueOnce(reply({ reply: "Thailand it is!", updates: { country: "Thailand" } }));
+    setup();
+    tap("Help me choose");
+    expect(screen.getByText(/I'll suggest a few places/)).toBeInTheDocument();
+    type("Somewhere warm in March");
+
+    expect(await screen.findByText("Somewhere warm in March? A few ideas:")).toBeInTheDocument();
+    // The country question isn't asked again, and its control is still there
+    expect(screen.getAllByText(/I'll suggest a few places/)).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Pick Japan" })).toBeInTheDocument();
+
+    tap("Thailand");
+    expect(await screen.findByText("Thailand it is!")).toBeInTheDocument();
+    const [, body] = sendIntakeTurn.mock.calls[1];
+    expect(body.text).toBe("Thailand");
+    // Only what came after the last typed message goes along
+    expect(body.recent).toEqual([]);
+    expect(screen.getByText("Which city in Thailand are you starting in?")).toBeInTheDocument();
+  });
+
+  test("off topic too often pauses typing until an answer is tapped", async () => {
+    sendIntakeTurn.mockResolvedValue(reply({ reply: "Let's get back to your trip!", paused: true, onTopic: false }));
+    setup();
+    type("Tell me a joke");
+    expect(await screen.findByText("Let's get back to your trip!")).toBeInTheDocument();
+    expect(screen.getByLabelText("Message your trip planner")).toBeDisabled();
+
+    tap(/in a hurry/);
+    expect(screen.getByLabelText("Message your trip planner")).not.toBeDisabled();
+  });
+
+  test("today's limit is explained and the trip can still be finished by tapping", async () => {
+    sendIntakeTurn.mockRejectedValue(Object.assign(new Error("You've reached today's limit for chatting with your trip planner."), {
+      status: 429,
+      data: { limit: "daily", hours: 3 },
+    }));
+    setup();
+    type("Japan please");
+    expect(await screen.findByText(/today's limit/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Message your trip planner")).toBeDisabled();
+    startTrip(/in a hurry/);
+    expect(screen.getByText("Are you visiting any other cities on this trip?")).toBeInTheDocument();
+  });
+
+  test("when sending fails, the message goes back in the box to try again", async () => {
+    sendIntakeTurn.mockRejectedValue(Object.assign(new Error("The planner couldn't answer just now."), { status: 502, data: {} }));
+    setup();
+    type("Japan please");
+    expect(await screen.findByRole("alert")).toHaveTextContent("couldn't answer just now");
+    await waitFor(() => expect(screen.getByLabelText("Message your trip planner")).toHaveValue("Japan please"));
+    expect(screen.queryByText("Japan please", { selector: "div" })).not.toBeInTheDocument();
+  });
+
+  test("a message from the review goes along with the trip", async () => {
+    sendIntakeTurn.mockResolvedValue(reply({ reply: "Sure, early birds it is.", updates: { travel_style: "early_bird" } }));
+    const onComplete = setup(oldDraft());
+    type("Actually we're early birds");
+    expect(await screen.findByText("Sure, early birds it is.")).toBeInTheDocument();
+    generate();
+    expect(onComplete.mock.calls[0][0].travelStyle).toBe("early_bird");
   });
 });

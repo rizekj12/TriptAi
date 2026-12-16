@@ -15,7 +15,13 @@ import { formatTime } from '../TimeSelect';
 // assistant's message, and `render(ctx)` for the answer controls. A question is asked when it
 // hasn't been answered yet and its `when` (if any) holds.
 //
-// ctx: { f (form data), update, patchCity, setPref, skipPref, answer(text), forget(predicate), needs }
+// The traveler can also type to the AI trip planner (issue #113). When what they typed fills a
+// question in, its `filled(f)` says so and it's skipped; questions without one (flights, hotel
+// searches...) are always asked with their controls.
+//
+// bot(f, needs, chat): chat is { helpChoosing (they tapped "Help me choose"), afterAi (the AI
+// just replied, so skip the small talk) }
+// ctx: { f (form data), update, patchCity, setPref, skipPref, answer(text), forget(predicate), needs, setHelpChoosing }
 
 export const GROUP_TITLES = {
     where: 'Where & when',
@@ -41,10 +47,11 @@ export const VACATION_TYPES = [
 ];
 
 const detailed = (f) => f.preferences.planDetail === 'detailed';
+const has = (f, ...keys) => keys.every((key) => ans(f, key) != null);
 const label = (list, id) => list.find(([k]) => k === id)?.[1] ?? id;
 const fmtDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const indexOf = (key) => Number(key.match(/-(\d+)$/)?.[1]);
-const perCity = /^(city-name|city-dates|more-cities|stay|hotel|address)-\d+$/;
+export const perCity = /^(city-name|city-dates|more-cities|stay|hotel|address)-\d+$/;
 
 const YES_NO = [['yes', 'Yes'], ['no', 'No']];
 
@@ -94,19 +101,28 @@ export function buildQuestions(f) {
     add({
         key: 'plan',
         group: 'where',
-        bot: () => "Hi! I'm your TriptAi travel assistant ✈️ Let's plan your trip together. First, how much should I tailor it?",
+        bot: () => "Hi! I'm your TriptAi travel planner ✈️ Do you already know where you'd like to go? Tap an option, or just tell me about your trip.",
         render: (ctx) => (
             <Choices
-                label="Plan detail"
-                options={[['quick', 'Quick plan: just the essentials'], ['detailed', 'Detailed plan: budget, interests, food and more']]}
-                onPick={(id) => { ctx.update({ preferences: { ...ctx.f.preferences, planDetail: id } }); ctx.answer(id === 'quick' ? 'Quick plan' : 'Detailed plan'); }}
+                label="Getting started"
+                options={[['know', 'I know where'], ['help', 'Help me choose'], ['quick', "I'm in a hurry: just the essentials"]]}
+                onPick={(id, text) => {
+                    // In a hurry: a Quick plan (only the essentials). Otherwise the detailed questions too.
+                    ctx.update({ preferences: { ...ctx.f.preferences, planDetail: id === 'quick' ? 'quick' : 'detailed' } });
+                    ctx.setHelpChoosing(id === 'help');
+                    ctx.answer(id === 'quick' ? "I'm in a hurry" : text);
+                }}
             />
         ),
     });
     add({
         key: 'country',
         group: 'where',
-        bot: () => 'Where are you headed? 🌍',
+        filled: (x) => !!x.country,
+        bot: (x, needs, chat = {}) =>
+            chat.helpChoosing && !chat.afterAi
+                ? "Happy to help! Tell me what you're after (the weather, food, beaches or cities, when you're going, your budget) and I'll suggest a few places. Or pick a country below if one comes to mind."
+                : 'Where are you headed? 🌍',
         render: (ctx) => (
             <CountryAnswer
                 initial={ctx.f.country}
@@ -126,7 +142,9 @@ export function buildQuestions(f) {
         add({
             key: `city-name-${i}`,
             group: 'where',
-            bot: () => (i === 0 ? `${f.country}, great choice! Which city are you starting in?` : 'Which city is next?'),
+            filled: (x) => !!x.cities[i]?.name,
+            bot: (x, needs, chat = {}) =>
+                i > 0 ? 'Which city is next?' : chat.afterAi ? `Which city in ${f.country} are you starting in?` : `${f.country}, great choice! Which city are you starting in?`,
             render: (ctx) => (
                 <CityAnswer country={ctx.f.country} initial={city.name} onSend={(name) => { ctx.patchCity(i, { name }); ctx.answer(name); }} />
             ),
@@ -134,6 +152,7 @@ export function buildQuestions(f) {
         add({
             key: `city-dates-${i}`,
             group: 'where',
+            filled: (x) => !!(x.cities[i]?.checkIn && x.cities[i]?.checkOut),
             bot: () => `When will you be in ${city.name}? 📅`,
             render: (ctx) => (
                 <DatesAnswer
@@ -146,6 +165,7 @@ export function buildQuestions(f) {
         add({
             key: `more-cities-${i}`,
             group: 'where',
+            filled: (x) => !!x.cities[i + 1]?.name,
             bot: () => 'Are you visiting any other cities on this trip?',
             render: (ctx) => (
                 <Choices
@@ -174,6 +194,7 @@ export function buildQuestions(f) {
         key: 'timing',
         group: 'where',
         when: detailed,
+        filled: (x) => has(x, 'arrivalTime', 'departureTime'),
         bot: () => "A few quick details about your travel days, so day 1 isn't overpacked:",
         render: (ctx) => (
             <ComboAnswer
@@ -212,6 +233,7 @@ export function buildQuestions(f) {
         add({
             key: `stay-${i}`,
             group: 'stay',
+            filled: (x) => !!x.cities[i]?.homebaseType,
             bot: () => `Where are you staying in ${city.name}? 🏨 I'll plan each day's route around it.`,
             render: (ctx) => (
                 <Choices
@@ -249,6 +271,7 @@ export function buildQuestions(f) {
         key: 'lodging',
         group: 'stay',
         when: anySkipped,
+        filled: (x) => has(x, 'lodgingType', 'areaVibe'),
         bot: () => "Since you haven't booked everywhere yet, what are you looking for?",
         render: (ctx) => (
             <ComboAnswer
@@ -270,6 +293,7 @@ export function buildQuestions(f) {
         key: 'who',
         group: 'group',
         when: detailed,
+        filled: (x) => has(x, 'groupType', 'travelers'),
         bot: () => "Who's coming along? 👯",
         render: (ctx) => (
             <ComboAnswer
@@ -295,6 +319,7 @@ export function buildQuestions(f) {
         key: 'budget',
         group: 'group',
         when: detailed,
+        filled: (x) => has(x, 'budget'),
         bot: () => "What's your budget? A rough range is plenty 💸",
         render: (ctx) => (
             <BudgetAnswer
@@ -332,6 +357,7 @@ export function buildQuestions(f) {
     add({
         key: 'style',
         group: 'style',
+        filled: (x) => !!(x.travelStyle && x.vacationType),
         bot: () => "Let's get your pace right. What's your travel style?",
         render: (ctx) => (
             <ComboAnswer
@@ -366,6 +392,7 @@ export function buildQuestions(f) {
         key: 'interests',
         group: 'interests',
         when: detailed,
+        filled: (x) => has(x, 'interests'),
         bot: () => 'Now the fun part! What are you into? 🎉',
         render: (ctx) => (
             <InterestsAnswer
@@ -382,6 +409,7 @@ export function buildQuestions(f) {
         key: 'sights',
         group: 'interests',
         when: detailed,
+        filled: (x) => has(x, 'touristy', 'mustDo'),
         bot: () => 'What kind of sightseeing are you after?',
         render: (ctx) => (
             <ComboAnswer
@@ -402,6 +430,7 @@ export function buildQuestions(f) {
         key: 'food',
         group: 'interests',
         when: detailed,
+        filled: (x) => has(x, 'diningStyle', 'foodAdventure'),
         bot: (x, needs) =>
             `Let's talk food 🍜${needs.dietary.length ? ` I'll keep your dietary needs from your profile in mind (${needs.dietary.join(', ')}).` : ''}`,
         render: (ctx) => (
@@ -430,6 +459,7 @@ export function buildQuestions(f) {
         key: 'gettingAround',
         group: 'around',
         when: detailed,
+        filled: (x) => has(x, 'transport', 'maxWalking'),
         bot: (x, needs) =>
             `Almost done! ${needs.mobility.length ? `I'll plan around the accessibility needs on your profile (${needs.mobility.join(', ')}). ` : ''}How do you like to get around? 🚇`,
         render: (ctx) => (
@@ -455,6 +485,7 @@ export function buildQuestions(f) {
         key: 'extras',
         group: 'around',
         when: detailed,
+        filled: (x) => has(x, 'language', 'weather'),
         bot: () => 'A few extras to make it feel like your trip:',
         render: (ctx) => {
             const occasion = ans(ctx.f, 'occasion');

@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Sparkles, Loader2, Home, Pencil } from 'lucide-react';
+import { Sparkles, Loader2, Home, Pencil, ArrowUp } from 'lucide-react';
 
 import ReviewStep from './ReviewStep';
-import { buildQuestions, GROUP_TITLES } from './chatQuestions';
+import { buildQuestions, GROUP_TITLES, perCity } from './chatQuestions';
+import { Choices } from './ChatAnswers';
+import { startIntakeChat, sendIntakeTurn } from '../../utils/intakeChat';
+import { applyIntakeUpdates, MAX_CHAT_TEXT } from '../../../shared/intake.js';
 import { LogoMark } from '../Logo';
 import { useProfile } from '../../hooks/useProfile';
 import { hasDetails } from '../../utils/reservations';
@@ -90,6 +93,60 @@ function UserBubble({ children, onEdit }) {
     );
 }
 
+// "2026-12-16" in the traveler's own time zone
+const localToday = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+// What was asked and tapped since the last typed message, for the AI's context
+const toRecent = (entries) =>
+    entries.flatMap((e) => {
+        if (e.type === 'note') return [{ role: 'assistant', text: e.text }];
+        if (e.type === 'qa') return [...(e.bot ? [{ role: 'assistant', text: e.bot }] : []), { role: 'user', text: e.user }];
+        return [];
+    });
+
+// The message box under the answer controls, for typing to the AI trip planner
+function Composer({ value, onChange, onSend, disabled, placeholder, status }) {
+    const send = (e) => {
+        e.preventDefault();
+        if (value.trim() && !disabled) onSend(value);
+    };
+    return (
+        <form onSubmit={send} className="flex-none border-t border-slate-100 pt-2.5">
+            {status && <p className="pb-1.5 text-xs font-medium text-slate-500">{status}</p>}
+            <div className="flex items-end gap-2">
+                <textarea
+                    value={value}
+                    onChange={(e) => onChange(e.target.value)}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e);
+                    }}
+                    rows={1}
+                    maxLength={MAX_CHAT_TEXT}
+                    enterKeyHint="send"
+                    disabled={disabled}
+                    aria-label="Message your trip planner"
+                    placeholder={placeholder}
+                    className="max-h-32 min-h-[44px] flex-1 resize-none rounded-2xl bg-slate-50 px-4 py-2.5 text-base leading-snug text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/40 disabled:cursor-not-allowed disabled:opacity-60 [field-sizing:content]"
+                />
+                <button
+                    type="submit"
+                    aria-label="Send message"
+                    disabled={disabled || !value.trim()}
+                    className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-[#2b4142] text-white transition hover:bg-[#44605e] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                    <ArrowUp size={20} />
+                </button>
+            </div>
+            {value.length > MAX_CHAT_TEXT - 100 && (
+                <p className="pt-1 text-right text-xs text-slate-400">{`${value.length}/${MAX_CHAT_TEXT}`}</p>
+            )}
+        </form>
+    );
+}
+
 function Typing() {
     return (
         <BotBubble>
@@ -106,7 +163,12 @@ function Typing() {
 // a time, and each answer is a tap on a chip or a small inline card. It fills in the same form
 // data the step-by-step form did, so drafts, generation and the review are unchanged.
 // `botDelay` (ms) is how long the assistant "types" before each question.
-export default function TripQuestionnaire({ onComplete, isGenerating, initialFormData, initialCountry = '', onHome, botDelay = 600 }) {
+//
+// The traveler can also type, in their own words, to the AI trip planner (issue #113): it
+// answers, and fills in whatever it understood (the questions it covers are skipped). The next
+// question is still asked here, with its controls, so the trip can always be finished by
+// tapping, even when the chat's limits are reached. `tripId`: the draft being continued, if any.
+export default function TripQuestionnaire({ onComplete, isGenerating, initialFormData, initialCountry = '', onHome, botDelay = 600, tripId = null }) {
     const [formData, setFormData] = useState(() =>
         initialFormData ? withDefaults(initialFormData) : { ...BLANK_FORM_DATA, cities: [blankCity()], preferences: blankPreferences(), country: initialCountry }
     );
@@ -116,9 +178,23 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
             ? new Set(buildQuestions(withDefaults(initialFormData)).map((q) => q.key).filter((k) => k !== 'review'))
             : new Set()
     );
-    // The transcript so far: { type: 'qa', key, group, bot, user } or { type: 'note', text }
+    // The transcript so far: { type: 'qa', key, group, bot, user }, { type: 'note', text },
+    // { type: 'typed', text } (the traveler typed) or { type: 'ai', text, choices, key } (the AI's
+    // reply, while question `key` was being asked)
     const [log, setLog] = useState([]);
     const [readyKey, setReadyKey] = useState(null);
+
+    // The AI chat: started on the first typed message
+    const [helpChoosing, setHelpChoosing] = useState(false);
+    const [chatId, setChatId] = useState(null);
+    const [message, setMessage] = useState('');
+    const [sending, setSending] = useState(false);
+    const [chatError, setChatError] = useState(null);
+    // 'paused' (off topic: until an answer is tapped) or 'limit' (this chat's or today's)
+    const [blocked, setBlocked] = useState(null);
+    const [turnsLeft, setTurnsLeft] = useState(null);
+    // Where the log was at the last typed message: what's after it goes along with the next one
+    const sentUpTo = useRef(0);
 
     const profile = useProfile();
     const savedNeeds = profile.data?.accessibility_needs || [];
@@ -140,7 +216,12 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
         }
         return groups;
     }, [questions, answered]);
-    const typing = botDelay > 0 && readyKey !== current.key;
+    const last = log[log.length - 1];
+    const afterAi = last?.type === 'ai';
+    const chat = { helpChoosing, afterAi };
+    // After the AI answers a side question, the question it interrupted isn't asked again
+    const showQuestion = !(afterAi && last.key === current.key);
+    const typing = sending || (botDelay > 0 && readyKey !== current.key);
 
     // The assistant "types" for a moment before each new question
     useEffect(() => {
@@ -168,10 +249,68 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
         setPref: (key, value) => setFormData((prev) => ({ ...prev, preferences: { ...prev.preferences, [key]: { value, noPreference: false } } })),
         skipPref: (key) => setFormData((prev) => ({ ...prev, preferences: { ...prev.preferences, [key]: { ...prev.preferences[key], noPreference: true } } })),
         forget: (predicate) => setAnswered((prev) => new Set([...prev].filter((k) => !predicate(k)))),
+        setHelpChoosing,
         answer: (text) => {
-            setLog((prev) => [...prev, { type: 'qa', key: current.key, group: current.group, bot: current.bot(formData, needs), user: text }]);
+            setLog((prev) => [...prev, { type: 'qa', key: current.key, group: current.group, bot: showQuestion ? current.bot(formData, needs, chat) : null, user: text }]);
             setAnswered((prev) => new Set(prev).add(current.key));
+            // Answering with the controls ends an off-topic pause
+            setBlocked((b) => (b === 'paused' ? null : b));
         },
+    };
+
+    // The traveler typed a message: the AI answers it and fills in what it understood
+    const sendMessage = async (raw) => {
+        const text = raw.trim().slice(0, MAX_CHAT_TEXT);
+        if (!text || sending || blocked) return;
+        const askedKey = current.key;
+        const asked = showQuestion ? (onReview ? reviewText : current.bot(formData, needs, chat)) : null;
+        const recent = [...toRecent(log.slice(sentUpTo.current)), ...(asked ? [{ role: 'assistant', text: asked }] : [])];
+        const sent = [...(asked ? [{ type: 'note', text: asked }] : []), { type: 'typed', text }];
+        const logBefore = log.length;
+        setLog((prev) => [...prev, ...sent]);
+        setMessage('');
+        setChatError(null);
+        setSending(true);
+        try {
+            let id = chatId;
+            if (!id) {
+                id = (await startIntakeChat(tripId)).chatId;
+                setChatId(id);
+            }
+            const remaining = questions.filter((q) => !answered.has(q.key)).map((q) => q.key);
+            const res = await sendIntakeTurn(id, { text, formData, remaining, recent });
+
+            const { formData: next, changed } = applyIntakeUpdates(formData, res.updates, { today: localToday() });
+            setFormData(next);
+            setAnswered((prev) => {
+                const done = new Set(prev);
+                // A new destination: its cities and stays need asking again
+                if (changed.includes('country')) [...done].filter((k) => perCity.test(k)).forEach((k) => done.delete(k));
+                // Talking about the trip instead of picking how to start is an answer too
+                if (askedKey === 'plan' && res.onTopic) done.add('plan');
+                for (const q of buildQuestions(next)) if (q.filled?.(next)) done.add(q.key);
+                return done;
+            });
+            setLog((prev) => [...prev, { type: 'ai', text: res.reply, choices: res.choices || [], key: askedKey }]);
+            sentUpTo.current = logBefore + sent.length + 1;
+            setTurnsLeft(res.wrapUp ? res.turnsLeft : null);
+            if (res.paused) setBlocked('paused');
+            else if (res.turnsLeft <= 0) setBlocked('limit');
+        } catch (err) {
+            if (err.data?.paused || err.data?.limit) {
+                // The limits: say so, and carry on with the controls
+                setLog((prev) => [...prev, { type: 'ai', text: err.message, choices: [], key: askedKey }]);
+                sentUpTo.current = logBefore + sent.length + 1;
+                setBlocked(err.data.paused ? 'paused' : 'limit');
+            } else {
+                // Anything else: take the message back so it can be sent again
+                setLog((prev) => prev.slice(0, logBefore));
+                setMessage(text);
+                setChatError(err.status === 401 ? 'Please sign in again to chat with your trip planner.' : err.message || "The planner couldn't answer just now. Please try again.");
+            }
+        } finally {
+            setSending(false);
+        }
     };
 
     // Ask a whole group of questions again (from the review's Edit, or tapping an answer)
@@ -277,9 +416,21 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
                     {log.map((entry, i) =>
                         entry.type === 'note' ? (
                             <BotBubble key={i}>{entry.text}</BotBubble>
+                        ) : entry.type === 'typed' ? (
+                            <UserBubble key={i}>{entry.text}</UserBubble>
+                        ) : entry.type === 'ai' ? (
+                            <React.Fragment key={i}>
+                                <BotBubble>{entry.text}</BotBubble>
+                                {/* Suggestions from the AI (e.g. destinations): tapping one sends it */}
+                                {i === log.length - 1 && !typing && !blocked && entry.choices.length > 0 && (
+                                    <div className="pl-10">
+                                        <Choices label="Suggestions" options={entry.choices.map((c) => [c, c])} onPick={(c) => sendMessage(c)} />
+                                    </div>
+                                )}
+                            </React.Fragment>
                         ) : (
                             <React.Fragment key={i}>
-                                <BotBubble>{entry.bot}</BotBubble>
+                                {entry.bot && <BotBubble>{entry.bot}</BotBubble>}
                                 <UserBubble onEdit={isGenerating ? null : () => editGroup(entry.group)}>{entry.user}</UserBubble>
                             </React.Fragment>
                         )
@@ -289,28 +440,48 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
                         <Typing />
                     ) : onReview ? (
                         <>
-                            <BotBubble>{reviewText}</BotBubble>
+                            {showQuestion && <BotBubble>{reviewText}</BotBubble>}
                             <div className="glass rounded-3xl p-4 shadow-sm sm:p-6">
                                 <ReviewStep formData={formData} steps={REVIEW_STEPS[formData.preferences.planDetail] || []} onEdit={editGroup} />
                             </div>
                         </>
                     ) : (
-                        <BotBubble>{current.bot(formData, needs)}</BotBubble>
+                        showQuestion && <BotBubble>{current.bot(formData, needs, chat)}</BotBubble>
                     )}
                     <div ref={endRef} />
                 </div>
             </main>
 
-            {/* The input box: answer chips and fields for the current question */}
+            {/* The input box: answer chips and fields for the current question, and under them a
+                message box for typing to the AI trip planner */}
             <div className="flex-none px-2.5 pb-2.5 sm:px-4 sm:pb-4">
-                <div className="max-h-[50dvh] w-full overflow-y-auto rounded-[28px] border border-slate-200 bg-white px-4 py-3.5 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.08)] sm:px-5 sm:py-4">
-                    {typing ? (
-                        <p className="flex min-h-[44px] items-center text-[15px] text-slate-400">TriptAi is typing…</p>
-                    ) : onReview ? (
-                        generateButton
-                    ) : (
-                        <div key={`${current.key}-${log.length}`}>{current.render(ctx)}</div>
+                <div className="flex max-h-[55dvh] w-full flex-col gap-2.5 rounded-[28px] border border-slate-200 bg-white px-4 py-3.5 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.08)] sm:px-5 sm:py-4">
+                    <div className="min-h-0 overflow-y-auto">
+                        {typing ? (
+                            <p className="flex min-h-[44px] items-center text-[15px] text-slate-400">TriptAi is typing…</p>
+                        ) : onReview ? (
+                            generateButton
+                        ) : (
+                            <div key={`${current.key}-${log.length}`}>{current.render(ctx)}</div>
+                        )}
+                    </div>
+                    {chatError && (
+                        <p role="alert" className="text-sm text-red-600">{chatError}</p>
                     )}
+                    <Composer
+                        value={message}
+                        onChange={setMessage}
+                        onSend={sendMessage}
+                        disabled={sending || !!blocked || isGenerating}
+                        placeholder={
+                            blocked === 'paused' ? 'Answer above to keep chatting'
+                                : blocked ? 'Use the options above to finish'
+                                : current.key === 'country' && helpChoosing ? 'e.g. somewhere warm in March with great food'
+                                : log.length === 0 ? 'Or tell me about your trip…'
+                                : 'Or type a message…'
+                        }
+                        status={turnsLeft != null && !blocked ? `${turnsLeft} message${turnsLeft === 1 ? '' : 's'} left in this chat` : null}
+                    />
                 </div>
             </div>
             </section>
