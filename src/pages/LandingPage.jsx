@@ -133,11 +133,11 @@ function PreviewLabel({ step, title, text }) {
 const CONVERSATION = [
   { from: "bot", text: "Hi! Where are you dreaming of going?" },
   { from: "you", text: "Spain 🇪🇸" },
-  { from: "bot", text: "Great choice. Which cities, and when?" },
+  { from: "bot", text: "Oh, Spain is so good. Which cities, and when?" },
   { from: "you", text: "Barcelona, May 12 to 16" },
   { from: "bot", text: "What kind of trip is it?" },
   { from: "you", text: "Food, architecture and a little beach time" },
-  { from: "bot", text: "Perfect. Building your 5-day plan now…" },
+  { from: "bot", text: "Love it. Save room for tapas in El Born! Building your 5-day plan now…" },
 ];
 const CHIPS = ["Relaxed pace", "Packed days", "A bit of both"];
 

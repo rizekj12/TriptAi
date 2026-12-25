@@ -119,7 +119,7 @@ export function buildQuestions(f) {
     add({
         key: 'plan',
         group: 'where',
-        bot: () => "Hi! I'm your TriptAi travel planner ✈️ Do you already know where you'd like to go? Tap an option, or just tell me about your trip.",
+        bot: () => "Hey! I'm your TriptAi trip planner ✈️ Do you already know where you're headed? Tap an option, or just tell me what you're thinking.",
         render: (ctx) => (
             <Choices
                 label="Getting started"
@@ -139,8 +139,8 @@ export function buildQuestions(f) {
         filled: (x) => !!x.country,
         bot: (x, needs, chat = {}) =>
             chat.helpChoosing && !chat.afterAi
-                ? "Happy to help! Tell me what you're after (the weather, food, beaches or cities, when you're going, your budget) and I'll suggest a few places. Or pick a country below if one comes to mind."
-                : 'Where are you headed? 🌍',
+                ? "Ooh, fun. Tell me what you're in the mood for (sun, food, beaches or cities), roughly when, and your budget, and I'll throw out a few places I'd pick. Or choose a country below if one's already on your mind."
+                : "So, where are we going? 🌍",
         render: (ctx) => (
             <CountryAnswer
                 initial={ctx.f.country}
@@ -163,7 +163,7 @@ export function buildQuestions(f) {
             group: 'where',
             filled: (x) => !!x.cities[i]?.name,
             bot: (x, needs, chat = {}) =>
-                i > 0 ? 'Which city is next?' : chat.afterAi ? `Which city in ${f.country} are you starting in?` : `${f.country}, great choice! Which city are you starting in?`,
+                i > 0 ? 'Where to after that?' : chat.afterAi ? `Where in ${f.country} are you starting?` : `${f.country}, nice! Where are you starting?`,
             render: (ctx) => (
                 <CityAnswer
                     country={ctx.f.country}
@@ -180,7 +180,7 @@ export function buildQuestions(f) {
             key: `city-dates-${i}`,
             group: 'where',
             filled: (x) => !!(x.cities[i]?.checkIn && x.cities[i]?.checkOut),
-            bot: () => `When will you be in ${city.name}? 📅`,
+            bot: () => `When are you in ${city.name}? 📅`,
             render: (ctx) => (
                 <DatesAnswer
                     cities={ctx.f.cities}
@@ -223,10 +223,10 @@ export function buildQuestions(f) {
             filled: (x) => !!x.cities[i]?.hotel?.name && (x.cities[i].hotelAddressStatus === 'valid' || !!x.cities[i].hotelAddressSkipped),
             bot: (x, needs, chat = {}) =>
                 !city.hotel?.name
-                    ? `Which hotel in ${city.name}? Search for it, or just type its name.`
+                    ? `Which hotel in ${city.name}? Search for it, or just type the name.`
                     : chat.afterAi
-                        ? 'You can add the address here too, or tap Send to skip it 👇'
-                        : `Want to add ${city.hotel.name}'s address? Type it here or in the chat, or tap Send to skip it.`,
+                        ? 'Add the address here if you have it, or tap Send to skip 👇'
+                        : `Got ${city.hotel.name}'s address handy? Pop it here or in the chat, or tap Send to skip.`,
             render: (ctx) => (
                 <HotelAnswer
                     city={city}
@@ -242,8 +242,8 @@ export function buildQuestions(f) {
             when: () => city.homebaseType === 'custom',
             bot: () =>
                 city.customKind === 'friends'
-                    ? "Want to add the address where you're staying? It's optional, but it helps me plan each day's route around it."
-                    : "Want to add your Airbnb's address? It's optional, but it helps me plan each day's route around it.",
+                    ? "Got the address where you're staying? Totally optional, but it helps me plan each day around it."
+                    : "Got your Airbnb's address? Totally optional, but it helps me plan each day around it.",
             render: (ctx) => (
                 <AddressAnswer
                     initial={city.customAddress}
@@ -258,7 +258,7 @@ export function buildQuestions(f) {
             key: `hotel-help-${i}`,
             group: 'stay',
             when: () => city.homebaseType === 'skip',
-            bot: () => `OK! Do you need some hotel suggestions for ${city.name}?`,
+            bot: () => `No worries! Want a few hotel ideas for ${city.name}?`,
             render: (ctx) => (
                 <Choices
                     label="Hotel suggestions"
@@ -266,7 +266,7 @@ export function buildQuestions(f) {
                     onPick={(id, text) => {
                         if (id === 'yes' && !ctx.canChat) {
                             ctx.answer(text);
-                            ctx.note("Hotel suggestions aren't available right now, so I'll ask what you're looking for later on. You can also search for hotels when you book.");
+                            ctx.note("I can't pull up hotel ideas right now, so I'll ask what you're after a bit later. You can also look around when you book.");
                             return;
                         }
                         ctx.patchCity(i, { wantsHotelIdeas: id === 'yes' });
@@ -279,7 +279,7 @@ export function buildQuestions(f) {
             key: `hotel-prefs-${i}`,
             group: 'stay',
             when: () => city.homebaseType === 'skip' && city.wantsHotelIdeas === true,
-            bot: () => `Great! What kind of hotel are you after in ${city.name}?`,
+            bot: () => `On it. What kind of place are you after in ${city.name}?`,
             render: (ctx) => (
                 <ComboAnswer
                     label="Hotel ideas"
@@ -300,7 +300,7 @@ export function buildQuestions(f) {
             key: `more-cities-${i}`,
             group: 'where',
             filled: (x) => !!x.cities[i + 1]?.name,
-            bot: () => 'Are you visiting any other cities on this trip?',
+            bot: () => 'Anywhere else on this trip?',
             render: (ctx) => (
                 <Choices
                     label="More cities"
@@ -329,7 +329,7 @@ export function buildQuestions(f) {
         group: 'where',
         when: detailed,
         filled: (x) => has(x, 'arrivalTime', 'departureTime'),
-        bot: () => "A few quick details about your travel days, so day 1 isn't overpacked:",
+        bot: () => "Quick one about your travel days, so I don't overload day 1:",
         render: (ctx) => (
             <ComboAnswer
                 label="Travel days"
@@ -350,7 +350,7 @@ export function buildQuestions(f) {
     add({
         key: 'flights',
         group: 'flights',
-        bot: () => "Do you have your flights booked? ✈️ Add them here to keep them with your trip, or skip and add them later from the Reservations tab.",
+        bot: () => "Flights booked yet? ✈️ Add them here so everything's in one place, or skip and add them later from the Reservations tab.",
         render: (ctx) => (
             <FlightsAnswer
                 initial={ctx.f.reservations?.flights || []}
@@ -368,7 +368,7 @@ export function buildQuestions(f) {
         group: 'group',
         when: detailed,
         filled: (x) => has(x, 'groupType', 'travelers'),
-        bot: () => "Who's coming along? 👯",
+        bot: () => "Who's coming with you? 👯",
         render: (ctx) => (
             <ComboAnswer
                 label="Who's going"
@@ -396,8 +396,8 @@ export function buildQuestions(f) {
         filled: (x) => has(x, 'budget'),
         bot: (x) =>
             allStaysBooked(x.cities)
-                ? "Your stays are sorted 🙌 What's your budget for the rest of the trip (food, activities, getting around)? A rough range is plenty 💸"
-                : "What's your budget? A rough range is plenty 💸",
+                ? "Your stays are sorted 🙌 Roughly what do you want to spend on the rest (food, things to do, getting around)? A ballpark is fine 💸"
+                : "Roughly what are you looking to spend? A ballpark is fine 💸",
         render: (ctx) => (
             <BudgetAnswer
                 parts={budgetParts(ctx.f)}
@@ -420,7 +420,7 @@ export function buildQuestions(f) {
         group: 'group',
         when: anySkipped,
         filled: (x) => has(x, 'lodgingType', 'areaVibe'),
-        bot: () => "Since you haven't booked everywhere you're staying yet, what kind of place are you looking for?",
+        bot: () => "For the places you haven't booked yet, what kind of spot are you after?",
         render: (ctx) => (
             <ComboAnswer
                 label="Lodging"
@@ -440,7 +440,7 @@ export function buildQuestions(f) {
         key: 'splurgeSave',
         group: 'group',
         when: detailed,
-        bot: () => 'Anything you want to splurge or save on?',
+        bot: () => 'Anything you want to splurge on, or keep cheap?',
         render: (ctx) => (
             <SplurgeSaveAnswer
                 parts={budgetParts(ctx.f)}
@@ -459,7 +459,7 @@ export function buildQuestions(f) {
         key: 'style',
         group: 'style',
         filled: (x) => !!(x.travelStyle && x.vacationType),
-        bot: () => "Let's get your pace right. What's your travel style?",
+        bot: () => "Let's get the pace right. How do you like to travel?",
         render: (ctx) => (
             <ComboAnswer
                 label="Travel style"
@@ -494,7 +494,7 @@ export function buildQuestions(f) {
         group: 'interests',
         when: detailed,
         filled: (x) => has(x, 'interests'),
-        bot: () => 'Now the fun part! What are you into? 🎉',
+        bot: () => 'Now the fun part! What gets you excited on a trip? 🎉',
         render: (ctx) => (
             <InterestsAnswer
                 initial={ctx.f.preferences.interests.value}
@@ -511,7 +511,7 @@ export function buildQuestions(f) {
         group: 'interests',
         when: detailed,
         filled: (x) => has(x, 'touristy', 'mustDo'),
-        bot: () => 'What kind of sightseeing are you after?',
+        bot: () => 'How do you like to see a place?',
         render: (ctx) => (
             <ComboAnswer
                 label="Sightseeing"
@@ -533,7 +533,7 @@ export function buildQuestions(f) {
         when: detailed,
         filled: (x) => has(x, 'diningStyle', 'foodAdventure'),
         bot: (x, needs) =>
-            `Let's talk food 🍜${needs.dietary.length ? ` I'll keep your dietary needs from your profile in mind (${needs.dietary.join(', ')}).` : ''}`,
+            `Okay, food 🍜${needs.dietary.length ? ` I've got your dietary needs from your profile (${needs.dietary.join(', ')}), so I'll plan around them.` : ''}`,
         render: (ctx) => (
             <ComboAnswer
                 label="Food"
@@ -562,7 +562,7 @@ export function buildQuestions(f) {
         when: detailed,
         filled: (x) => has(x, 'transport', 'maxWalking'),
         bot: (x, needs) =>
-            `Almost done! ${needs.mobility.length ? `I'll plan around the accessibility needs on your profile (${needs.mobility.join(', ')}). ` : ''}How do you like to get around? 🚇`,
+            `Almost there! ${needs.mobility.length ? `I'll plan around the accessibility needs on your profile (${needs.mobility.join(', ')}). ` : ''}How do you like to get around? 🚇`,
         render: (ctx) => (
             <ComboAnswer
                 label="Getting around"
@@ -587,7 +587,7 @@ export function buildQuestions(f) {
         group: 'around',
         when: detailed,
         filled: (x) => has(x, 'language', 'weather'),
-        bot: () => 'A few extras to make it feel like your trip:',
+        bot: () => 'A few last things so it really feels like your trip:',
         render: (ctx) => {
             const occasion = ans(ctx.f, 'occasion');
             return (
@@ -618,7 +618,7 @@ export function buildQuestions(f) {
         key: 'output',
         group: 'around',
         when: detailed,
-        bot: () => 'Last one! Want me to add any of these to your itinerary?',
+        bot: () => 'Last one! Want me to add any of these to your plan?',
         render: (ctx) => (
             <MultiAnswer
                 label="Add to my itinerary"
