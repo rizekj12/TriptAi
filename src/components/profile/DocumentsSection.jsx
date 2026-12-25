@@ -91,11 +91,22 @@ export default function DocumentsSection() {
             const { Icon, className } = KIND_STYLE[doc.kind] || KIND_STYLE.other;
             const status = expiryStatus(doc);
             const visible = revealed[doc.id] !== undefined;
-            const details = [
-              doc.label,
-              doc.hasNumber && (visible ? revealed[doc.id] : maskNumber(doc.last4)),
-              doc.expires_on && `Expires ${formatDate(doc.expires_on)}`,
-            ].filter(Boolean);
+            // The number, with its Show / Hide toggle right after it
+            const number = doc.hasNumber && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className={visible ? "font-mono" : ""}>{visible ? revealed[doc.id] : maskNumber(doc.last4) || "••••"}</span>
+                <button
+                  onClick={() => toggleShown(doc.id)}
+                  disabled={revealing === doc.id}
+                  className="inline-flex items-center gap-1 rounded font-bold text-orchid-700 hover:text-orchid-900 hover:underline disabled:opacity-60"
+                  aria-label={`${visible ? "Hide" : "Show"} ${kind.label} number`}
+                >
+                  {revealing === doc.id ? <Loader2 size={14} className="animate-spin" /> : visible ? <EyeOff size={14} /> : <Eye size={14} />}
+                  {visible ? "Hide" : "Show"}
+                </button>
+              </span>
+            );
+            const details = [doc.label, number, doc.expires_on && `Expires ${formatDate(doc.expires_on)}`].filter(Boolean);
             return (
               <li key={doc.id} className="flex flex-wrap items-center gap-4 rounded-2xl border-2 border-slate-200 p-4">
                 <span className={`flex h-12 w-12 flex-none items-center justify-center rounded-xl ${className}`}>
@@ -103,37 +114,25 @@ export default function DocumentsSection() {
                 </span>
                 <div className="min-w-0 flex-[1_1_200px]">
                   <div className="font-extrabold text-slate-900">{kind.label}</div>
-                  <div className={`mt-0.5 text-sm text-slate-600 ${visible ? "font-mono" : ""}`}>{details.join(" · ")}</div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-slate-600">
+                    {details.map((d, i) => (
+                      <React.Fragment key={i}>
+                        {i > 0 && <span aria-hidden="true">·</span>}
+                        {d}
+                      </React.Fragment>
+                    ))}
+                  </div>
                   {doc.notes && <div className="mt-1 text-[13px] text-slate-500">{doc.notes}</div>}
                 </div>
                 <Pill tone={status.tone}>{status.text}</Pill>
-                {doc.hasNumber && (
-                  <button
-                    onClick={() => toggleShown(doc.id)}
-                    disabled={revealing === doc.id}
-                    className={`${secondaryButton} min-h-[40px] px-3 py-2 text-sm`}
-                    aria-label={`${visible ? "Hide" : "Show"} ${kind.label} number`}
-                  >
-                    {revealing === doc.id ? <Loader2 size={15} className="animate-spin" /> : visible ? <EyeOff size={15} /> : <Eye size={15} />}
-                    {visible ? "Hide" : "Show"}
-                  </button>
-                )}
-                {doc.attachment && (
-                  <button
-                    onClick={() => setViewing(doc)}
-                    className={`${secondaryButton} min-h-[40px] px-3 py-2 text-sm`}
-                    aria-label={`Open the ${kind.label} attachment`}
-                  >
-                    <Paperclip size={15} />
-                    File
-                  </button>
-                )}
+                {doc.attachment && <AttachmentThumb document={doc} label={kind.label} onOpen={() => setViewing(doc)} />}
                 <button
                   onClick={() => setEditing(doc)}
-                  className={`${secondaryButton} min-h-[40px] w-10 px-0 py-2`}
+                  className={`${secondaryButton} min-h-[40px] px-3 py-2 text-sm`}
                   aria-label={`Edit ${kind.label}`}
                 >
-                  <Pencil size={15} />
+                  <Pencil size={16} />
+                  Edit
                 </button>
               </li>
             );
@@ -178,10 +177,14 @@ function DocumentModal({ document, onClose }) {
   );
 }
 
-// A document's photo or PDF, fetched (decrypted by the server) only while open. Photos show
-// inline; PDFs open in a new tab. The file lives in memory only and is let go on close.
-function AttachmentViewer({ document, onClose }) {
+// Fetches (decrypted by the server) a document's attachment into an object URL. The file lives
+// in memory only and is let go when the component goes away or the file changes. Keyed on the
+// file itself, so refetching the document list doesn't download it again.
+function useAttachmentUrl(document) {
   const [state, setState] = useState({ url: null, error: "" });
+  const fileKey = document?.attachment
+    ? `${document.id}:${document.attachment.name}:${document.attachment.size}`
+    : null;
   useEffect(() => {
     if (!document?.attachment) return undefined;
     let url = null;
@@ -198,8 +201,42 @@ function AttachmentViewer({ document, onClose }) {
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [document]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch only when the file changes
+  }, [fileKey]);
+  return state;
+}
 
+// Small preview of the uploaded file on the document's row: the photo itself, or a tile for a
+// PDF (there's no PDF renderer in the app). Opens the full viewer.
+function AttachmentThumb({ document, label, onOpen }) {
+  const isPdf = document.attachment.type === "application/pdf";
+  const { url, error } = useAttachmentUrl(isPdf ? null : document);
+  return (
+    <button
+      onClick={onOpen}
+      aria-label={`Open the ${label} attachment`}
+      title={document.attachment.name}
+      className="flex h-16 w-24 flex-none items-center justify-center overflow-hidden rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-500 transition hover:border-orchid-300"
+    >
+      {isPdf ? (
+        <span className="flex flex-col items-center gap-0.5 text-xs font-bold">
+          <FileText size={22} aria-hidden="true" />
+          PDF
+        </span>
+      ) : url ? (
+        <img src={url} alt="" className="h-full w-full object-cover" />
+      ) : error ? (
+        <Paperclip size={20} aria-hidden="true" />
+      ) : (
+        <Loader2 size={18} className="animate-spin" aria-hidden="true" />
+      )}
+    </button>
+  );
+}
+
+// A document's photo or PDF in a dialog. Photos show inline; PDFs open in a new tab.
+function AttachmentViewer({ document, onClose }) {
+  const state = useAttachmentUrl(document);
   const attachment = document?.attachment;
   const kind = document && (DOCUMENT_KINDS[document.kind] || DOCUMENT_KINDS.other);
   return (

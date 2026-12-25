@@ -1,11 +1,12 @@
 import React, { useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Camera, Loader2, User, UserRound, ShieldAlert, IdCard, Users, Settings } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { Camera, Loader2, User, UserRound, ShieldAlert, IdCard, Users, Settings } from "lucide-react";
 import { supabase } from "../utils/supabase";
 import { useAuth } from "../context/AuthContext";
 import AppHeader from "../components/AppHeader";
 import BottomTabBar from "../components/BottomTabBar";
 import CountryFlag from "../components/CountryFlag";
+import { HeadingIcon } from "../components/dashboard/Sidebar";
 import AboutSection from "../components/profile/AboutSection";
 import SafetySection from "../components/profile/SafetySection";
 import DocumentsSection from "../components/profile/DocumentsSection";
@@ -15,12 +16,14 @@ import { useProfile, useDocuments } from "../hooks/useProfile";
 import { useTrips } from "../hooks/useTrips";
 import { tripStatus } from "../utils/trips";
 
+// Menu icons use the dashboard's round heading badge. Icons with detail inside (the shield's "!",
+// the card's lines, the gear's hole) stay outlined, since filling them would hide it.
 const TABS = [
-  { id: "about", label: "About me", Icon: UserRound, iconClass: "bg-brand-100 text-brand-800" },
-  { id: "safety", label: "Safety & accessibility", Icon: ShieldAlert, iconClass: "bg-coral-100 text-coral-800" },
-  { id: "documents", label: "Travel documents", Icon: IdCard, iconClass: "bg-brand-100 text-brand-800" },
-  { id: "travelers", label: "Saved travelers", Icon: Users, iconClass: "bg-mango-100 text-mango-800" },
-  { id: "account", label: "Account & privacy", Icon: Settings, iconClass: "bg-slate-100 text-slate-700" },
+  { id: "about", label: "About me", Icon: UserRound, filled: true },
+  { id: "safety", label: "Safety & accessibility", Icon: ShieldAlert, filled: false },
+  { id: "documents", label: "Travel documents", Icon: IdCard, filled: false },
+  { id: "travelers", label: "Saved travelers", Icon: Users, filled: true },
+  { id: "account", label: "Account & privacy", Icon: Settings, filled: false },
 ];
 
 // What counts toward "Profile N% complete", in the order we nudge for them
@@ -38,8 +41,9 @@ function completeness(user, profile, documents) {
   return { percent: Math.round((done / items.length) * 100), left: items.length - done, next: items.find((i) => !i.done) };
 }
 
-// My Profile (Design A): identity band with photo and completeness, then a side menu of
-// sections. ?tab=safety (etc.) opens a section directly.
+// My Profile, laid out like the dashboard and itinerary pages: sky header, full width, a flat
+// identity row with photo and completeness, then a menu column beside the open section.
+// ?tab=safety (etc.) opens a section directly.
 export default function ProfilePage() {
   const { user } = useAuth();
   const profile = useProfile();
@@ -58,20 +62,16 @@ export default function ProfilePage() {
   const progress = completeness(user, profile.data, documents.data);
 
   return (
-    <div className="min-h-screen bg-page pb-24 text-ink-800 sm:pb-16">
-      <AppHeader />
+    <div className="min-h-screen overflow-x-clip bg-white pb-24 text-ink-800 sm:pb-10">
+      <AppHeader sticky quizStyle />
 
-      <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
-        <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-orchid-800 hover:text-orchid-950">
-          <ArrowLeft size={16} />
-          Back to dashboard
-        </Link>
-
-        {/* Identity band */}
-        <section className="mt-4 flex flex-wrap items-center gap-6 glass rounded-[20px] p-6 shadow-[0_1px_2px_rgba(26,67,67,.06),0_8px_24px_rgba(26,67,67,.06)] sm:p-7">
+      <main className="grid grid-cols-1 px-4 py-7 sm:px-6 md:grid-cols-[260px_minmax(0,1fr)] lg:grid-cols-[320px_minmax(0,1fr)]">
+        {/* Identity row */}
+        <section className="flex flex-wrap items-center gap-6 border-b-2 border-brand-100 pb-6 md:col-span-2">
           <AvatarButton user={user} />
           <div className="min-w-0 flex-[1_1_260px]">
-            <h1 className="truncate text-[28px] font-extrabold tracking-tight">{name}</h1>
+            <p className="text-xs font-extrabold uppercase tracking-wider text-brand-700 sm:text-[13px]">My profile</p>
+            <h1 className="mt-1 truncate text-2xl font-extrabold sm:text-[28px]">{name}</h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[15px] text-slate-600">
               {homeCountry && (
                 <span className="inline-flex items-center gap-1.5">
@@ -113,61 +113,57 @@ export default function ProfilePage() {
           )}
         </section>
 
-        {/* Side menu + section */}
-        <div className="mt-6 flex flex-wrap items-start gap-6">
-          <nav
-            aria-label="Profile sections"
-            className="flex max-w-full flex-[1_1_240px] flex-col gap-1 glass rounded-[20px] p-3 shadow-[0_1px_2px_rgba(26,67,67,.06),0_8px_24px_rgba(26,67,67,.06)]"
-          >
-            {TABS.map(({ id, label, Icon, iconClass }) => {
-              const current = id === tab;
-              const needsContact = id === "safety" && profile.data && !profile.data.emergency_phone;
-              return (
-                <button
-                  key={id}
-                  onClick={() => openTab(id)}
-                  aria-current={current ? "page" : undefined}
-                  className={`flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-[15px] font-semibold transition ${
-                    current ? "bg-orchid-100 text-orchid-950" : "text-slate-700 hover:bg-slate-100"
-                  }`}
-                >
-                  <span className={`flex h-[34px] w-[34px] flex-none items-center justify-center rounded-[10px] ${iconClass}`}>
-                    <Icon size={18} aria-hidden="true" />
-                  </span>
-                  <span className="flex-1">{label}</span>
-                  {needsContact && (
-                    <span className="rounded-full bg-mango-100 px-2.5 py-1 text-xs font-bold text-mango-900">Add contact</span>
-                  )}
-                </button>
-              );
-            })}
-            <p className="mt-2 rounded-xl bg-slate-50 px-3.5 py-3 text-[13px] leading-relaxed text-slate-600">
-              <strong className="text-slate-900">Private by default.</strong> Travel partners see your name, photo and bio, nothing else.
-            </p>
-          </nav>
+        {/* Menu column + open section */}
+        <nav
+          aria-label="Profile sections"
+          className="flex min-w-0 flex-col gap-1 border-b-2 border-brand-100 py-5 md:border-b-0 md:border-r-2 md:pr-6"
+        >
+          {TABS.map(({ id, label, Icon, filled }) => {
+            const current = id === tab;
+            const needsContact = id === "safety" && profile.data && !profile.data.emergency_phone;
+            return (
+              <button
+                key={id}
+                onClick={() => openTab(id)}
+                aria-current={current ? "page" : undefined}
+                className={`flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-[15px] font-semibold transition ${
+                  current ? "bg-orchid-100 text-orchid-950" : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                <HeadingIcon icon={Icon} filled={filled} />
+                <span className="flex-1">{label}</span>
+                {needsContact && (
+                  <span className="rounded-full bg-mango-100 px-2.5 py-1 text-xs font-bold text-mango-900">Add contact</span>
+                )}
+              </button>
+            );
+          })}
+          <p className="mt-2 rounded-xl bg-slate-50 px-3.5 py-3 text-[13px] leading-relaxed text-slate-600">
+            <strong className="text-slate-900">Private by default.</strong> Travel partners see your name, photo and bio, nothing else.
+          </p>
+        </nav>
 
-          <section className="min-w-0 flex-[999_1_560px] glass rounded-[20px] p-6 shadow-[0_1px_2px_rgba(26,67,67,.06),0_8px_24px_rgba(26,67,67,.06)] sm:p-7">
-            {tab === "documents" ? (
-              <DocumentsSection />
-            ) : tab === "travelers" ? (
-              <TravelersSection />
-            ) : tab === "account" ? (
-              <AccountSection />
-            ) : profile.isLoading ? (
-              <div className="py-16 text-center text-slate-400">
-                <Loader2 className="mx-auto animate-spin" />
-              </div>
-            ) : profile.isError ? (
-              <p className="text-sm text-red-600">
-                Couldn't load your profile: {profile.error.message}. (Have the migrations in supabase/migrations been applied?)
-              </p>
-            ) : tab === "safety" ? (
-              <SafetySection profile={profile.data} />
-            ) : (
-              <AboutSection profile={profile.data} />
-            )}
-          </section>
-        </div>
+        <section className="min-w-0 py-6 md:pl-8">
+          {tab === "documents" ? (
+            <DocumentsSection />
+          ) : tab === "travelers" ? (
+            <TravelersSection />
+          ) : tab === "account" ? (
+            <AccountSection />
+          ) : profile.isLoading ? (
+            <div className="py-16 text-center text-slate-400">
+              <Loader2 className="mx-auto animate-spin" />
+            </div>
+          ) : profile.isError ? (
+            <p className="text-sm text-red-600">
+              Couldn't load your profile: {profile.error.message}. (Have the migrations in supabase/migrations been applied?)
+            </p>
+          ) : tab === "safety" ? (
+            <SafetySection profile={profile.data} />
+          ) : (
+            <AboutSection profile={profile.data} />
+          )}
+        </section>
       </main>
       <BottomTabBar />
     </div>

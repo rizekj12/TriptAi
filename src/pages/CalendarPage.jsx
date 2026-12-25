@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, SkipBack, SkipForward, Plus, CalendarDays } from "lucide-react";
+import { ChevronLeft, ChevronRight, SkipBack, SkipForward, Plus, CalendarDays, Plane } from "lucide-react";
 import AppHeader from "../components/AppHeader";
 import BottomTabBar from "../components/BottomTabBar";
 import TripThumb from "../components/dashboard/TripThumb";
+import { HeadingIcon } from "../components/dashboard/Sidebar";
 import { useAuth } from "../context/AuthContext";
 import { tripName, tripCities, useHomeCountry } from "../utils/tripName";
 import { useTrips } from "../hooks/useTrips";
@@ -23,7 +24,8 @@ const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "S
 const colorFor = colorForKey;
 
 const LANE_HEIGHT = 24; // px per stacked trip bar
-const card = "glass rounded-3xl p-5 shadow-[0_6px_20px_rgba(15,23,42,0.05)] sm:p-6";
+// Flat sections split by teal dividers, like the dashboard
+const section = "border-b-2 border-brand-100 py-5";
 const iconButton =
   "inline-flex h-10 w-10 items-center justify-center rounded-xl border-2 border-slate-200 bg-white text-slate-700 transition hover:border-orchid-300 hover:text-orchid-800 disabled:cursor-not-allowed disabled:opacity-40";
 const textButton =
@@ -31,8 +33,9 @@ const textButton =
 
 const monthKey = ({ year, month }) => `${year}-${String(month + 1).padStart(2, "0")}`;
 
-// Trips calendar (dashboard style): a month grid with trip bars, a month strip to jump around
-// the year, and a side column with the month's trips, what's coming up and the year in numbers.
+// Trips calendar, laid out like the dashboard: sky header, full width, a month grid with trip bars
+// and a month strip in the main column, and a 320px side column with the month's trips, what's
+// coming up and the year in numbers.
 // ?month=2026-11 opens on that month (the dashboard's mini calendar links here).
 export default function CalendarPage() {
   const navigate = useNavigate();
@@ -116,27 +119,27 @@ export default function CalendarPage() {
   const openTrip = (t) => navigate(t.status === "draft" ? `/drafts/${t.id}` : `/trip/${t.id}`);
 
   return (
-    <div className="min-h-screen bg-page pb-24 text-ink-800 sm:pb-10">
-      <AppHeader />
+    <div className="min-h-screen overflow-x-clip bg-white pb-24 text-ink-800 sm:pb-10">
+      <AppHeader sticky quizStyle />
 
-      <div className="mx-auto flex max-w-7xl flex-wrap items-start gap-6 px-4 py-7 sm:px-6">
-        {/* Main column: the month */}
-        <main className="min-w-0 flex-[999_1_620px] space-y-6">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-tight">My trips calendar</h1>
-              <p className="text-ink-800/70">Every trip you've planned or joined, month by month.</p>
-            </div>
-            <Link
-              to="/new"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-coral-500 px-4 py-2.5 text-sm font-bold text-slate-900 transition hover:bg-coral-400"
-            >
-              <Plus size={16} />
-              New itinerary
-            </Link>
+      <div className="grid grid-cols-1 px-4 py-7 sm:px-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-brand-100 pb-5 lg:col-span-2">
+          <div>
+            <h1 className="text-2xl font-extrabold">My trips calendar</h1>
+            <p className="text-slate-600">Every trip you've planned or joined, month by month.</p>
           </div>
+          <Link
+            to="/new"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-brand-700"
+          >
+            <Plus size={16} />
+            New itinerary
+          </Link>
+        </div>
 
-          <section className={card} aria-label={`Calendar for ${monthLabel(shown)}`}>
+        {/* Main column: the month */}
+        <main className="min-w-0 border-b-2 border-brand-100 lg:border-b-0 lg:border-r-2 lg:pr-6">
+          <section className="py-5" aria-label={`Calendar for ${monthLabel(shown)}`}>
             {/* Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
@@ -192,8 +195,8 @@ export default function CalendarPage() {
             </div>
 
             {/* Month grid */}
-            <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200">
-              <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center text-xs font-bold uppercase tracking-wide text-slate-500">
+            <div className="mt-4 overflow-hidden rounded-xl border-2 border-brand-100">
+              <div className="grid grid-cols-7 border-b-2 border-brand-100 bg-slate-50 text-center text-xs font-bold uppercase tracking-wide text-slate-500">
                 {WEEKDAYS.map((d) => (
                   <div key={d} className="py-2.5">{d}</div>
                 ))}
@@ -283,9 +286,10 @@ export default function CalendarPage() {
         </main>
 
         {/* Side column */}
-        <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-6">
-          <section className={card}>
-            <h2 className="flex items-center gap-2 text-base font-extrabold">
+        <aside className="flex min-w-0 flex-col lg:pl-6">
+          <section className={section}>
+            <h2 className="flex items-center gap-2 text-lg font-extrabold">
+              <HeadingIcon icon={CalendarDays} filled={false} />
               In {SHORT_MONTHS[shown.month]} {shown.year}
               <span className="rounded-full bg-orchid-100 px-2.5 py-0.5 text-sm text-orchid-800">{tripsThisMonth.length}</span>
             </h2>
@@ -295,18 +299,18 @@ export default function CalendarPage() {
                 <div className="h-14 animate-pulse rounded-xl bg-slate-100" />
               </div>
             ) : tripsThisMonth.length ? (
-              <ul className="mt-3 space-y-1">
+              <ul className="mt-3">
                 {tripsThisMonth.map((t) => {
                   const badge = t.isPast ? { label: "Past", tone: "slate" } : tripBadge(t);
                   return (
-                    <li key={t.id}>
+                    <li key={t.id} className="border-t-2 border-brand-100">
                       <button
                         onClick={() => openTrip(t)}
                         onMouseEnter={() => setFocusId(t.id)}
                         onMouseLeave={() => setFocusId(null)}
                         onFocus={() => setFocusId(t.id)}
                         onBlur={() => setFocusId(null)}
-                        className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-slate-50"
+                        className="flex w-full items-center gap-3 px-1 py-3 text-left transition hover:bg-slate-50"
                       >
                         <span className="relative flex-none">
                           <TripThumb country={t.country} cities={t.photoCities} alt={t.name} className={`h-12 w-16 rounded-lg ${t.isPast ? "opacity-70" : ""}`} />
@@ -330,7 +334,7 @@ export default function CalendarPage() {
                 })}
               </ul>
             ) : (
-              <div className="mt-3 rounded-2xl border-2 border-dashed border-slate-200 px-4 py-6 text-center">
+              <div className="mt-3 border-t-2 border-brand-100 px-4 py-6 text-center">
                 <CalendarDays className="mx-auto text-slate-300" size={28} aria-hidden="true" />
                 <p className="mt-2 text-sm font-bold text-slate-800">No trips this month</p>
                 {nextTrip ? (
@@ -347,16 +351,19 @@ export default function CalendarPage() {
           </section>
 
           {comingUp.length > 0 && (
-            <section className={card}>
-              <h2 className="text-base font-extrabold">Coming up</h2>
-              <ul className="mt-3 space-y-2">
+            <section className={section}>
+              <h2 className="flex items-center gap-2 text-lg font-extrabold">
+                <HeadingIcon icon={Plane} />
+                Coming up
+              </h2>
+              <ul className="mt-3">
                 {comingUp.map((t) => {
                   const badge = tripBadge(t);
                   return (
-                    <li key={t.id}>
+                    <li key={t.id} className="border-t-2 border-brand-100">
                       <button
                         onClick={() => setShown(monthOf(t.start))}
-                        className="flex w-full items-center gap-3 rounded-xl border-2 border-slate-100 p-3 text-left transition hover:border-orchid-200"
+                        className="flex w-full items-center gap-3 px-1 py-3 text-left transition hover:bg-slate-50"
                         aria-label={`Show ${t.name} on the calendar`}
                       >
                         <span className={`h-9 w-1.5 flex-none rounded-full ${colorFor(t.id)}`} aria-hidden="true" />
@@ -375,21 +382,22 @@ export default function CalendarPage() {
             </section>
           )}
 
-          <section className="rounded-3xl bg-brand-600 p-5 text-white">
+          {/* Same look as the dashboard's "Your travels" numbers */}
+          <section className={section}>
             <h2 className="text-base font-extrabold">{shown.year} at a glance</h2>
-            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <div className="mt-4 grid grid-cols-3 divide-x-2 divide-brand-100 text-center">
               {[
                 { value: year.trips, label: year.trips === 1 ? "trip" : "trips" },
                 { value: year.days, label: year.days === 1 ? "day away" : "days away" },
                 { value: year.countries, label: year.countries === 1 ? "country" : "countries" },
               ].map((i) => (
-                <div key={i.label} className="rounded-2xl bg-white/10 px-1 py-3">
-                  <div className="text-2xl font-extrabold">{i.value}</div>
-                  <div className="text-xs text-brand-100">{i.label}</div>
+                <div key={i.label} className="px-1">
+                  <div className="text-4xl font-extrabold leading-none tracking-tight text-brand-700 tabular-nums">{i.value}</div>
+                  <div className="mt-1.5 text-sm font-semibold text-slate-600">{i.label}</div>
                 </div>
               ))}
             </div>
-            {year.trips === 0 && <p className="mt-3 text-xs text-brand-100">No trips in {shown.year} yet.</p>}
+            {year.trips === 0 && <p className="mt-3 text-xs text-slate-600">No trips in {shown.year} yet.</p>}
           </section>
         </aside>
       </div>
