@@ -113,7 +113,7 @@ export default function DashboardPage() {
       ) : (
         <div className="grid grid-cols-1 px-4 py-7 sm:px-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <p className="border-b-2 border-brand-100 pb-5 font-serif text-2xl font-extrabold tracking-normal lg:col-span-2">
-            Welcome back{name ? `, ${name}` : ""}
+            Hi{name ? `, ${name}` : ""}!
           </p>
 
           {next ? (
@@ -125,7 +125,7 @@ export default function DashboardPage() {
             />
           ) : (
             <section className="col-span-full flex flex-wrap items-center gap-5 border-b-2 border-brand-100 py-5">
-              <span className="flex h-14 w-14 flex-none items-center justify-center bg-orchid-100 text-orchid-700">
+              <span className="flex h-14 w-14 flex-none items-center justify-center rounded-full bg-orchid-100 text-orchid-700">
                 <Compass size={28} />
               </span>
               <div className="min-w-0 flex-1">
