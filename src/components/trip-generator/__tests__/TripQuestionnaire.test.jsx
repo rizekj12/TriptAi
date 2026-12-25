@@ -68,7 +68,7 @@ const startTrip = (plan) => {
 describe("TripQuestionnaire chat", () => {
   test("a Quick plan asks only the essentials and sends the form data", () => {
     const onComplete = setup();
-    expect(screen.getByText(/I'm your TriptAi trip planner/)).toBeInTheDocument();
+    expect(screen.getByText(/I am happy to help plan your next trip/)).toBeInTheDocument();
     startTrip(/in a hurry/);
     // Where they're staying comes right after the city's dates
     expect(screen.getByText(/Where are you staying in Tokyo/)).toBeInTheDocument();

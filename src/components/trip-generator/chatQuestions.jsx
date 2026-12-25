@@ -119,7 +119,7 @@ export function buildQuestions(f) {
     add({
         key: 'plan',
         group: 'where',
-        bot: () => "Hey! I'm your TriptAi trip planner ✈️ Do you already know where you're headed? Tap an option, or just tell me what you're thinking.",
+        bot: () => "Hi! I am happy to help plan your next trip. Do you already know where you'd like to go?",
         render: (ctx) => (
             <Choices
                 label="Getting started"
