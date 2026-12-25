@@ -307,6 +307,23 @@ describe("TripQuestionnaire typing to the AI", () => {
     expect(onComplete).not.toHaveBeenCalled();
   });
 
+  test("typing an answer to a question with its own form (driving, not flying) moves on from it", async () => {
+    sendIntakeTurn.mockResolvedValue(reply({ reply: "A road trip, nice.", skipsCurrent: true }));
+    setup();
+    startTrip(/in a hurry/);
+    tap("Not booked yet");
+    tap("No thanks"); // hotel suggestions
+    tap("No, that's all");
+    expect(screen.getByText(/Flights booked yet/)).toBeInTheDocument();
+    type("We're driving");
+
+    expect(await screen.findByText("A road trip, nice.")).toBeInTheDocument();
+    expect(sendIntakeTurn.mock.calls[0][1].remaining[0]).toBe("flights");
+    // The flights form is gone and the next question is asked
+    expect(screen.queryByRole("button", { name: "Not yet" })).toBeNull();
+    expect(screen.getByText(/How do you like to travel/)).toBeInTheDocument();
+  });
+
   test("a side question keeps the question it interrupted, and the AI's suggestions send as messages", async () => {
     sendIntakeTurn
       .mockResolvedValueOnce(reply({ reply: "Somewhere warm in March? A few ideas:", choices: ["Mexico", "Thailand"] }))

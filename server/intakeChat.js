@@ -9,7 +9,9 @@
 //   POST /api/intake/chats/:chatId/turns   the traveler typed a message
 //        body: { text, formData, remaining: [question keys, in order], recent: [what was asked
 //                and tapped since the last typed message: { role, text, kind: "bot" | "tapped" }] }
-//        → { reply, choices, hotelIdeas, updates, changed, onTopic, paused, turnsLeft, wrapUp }
+//        → { reply, choices, hotelIdeas, updates, changed, onTopic, skipsCurrent, paused, turnsLeft, wrapUp }
+//        skipsCurrent: the message says the question being asked (the first of `remaining`)
+//        doesn't apply or they'd skip it ("we're driving" to flights)
 //        hotelIdeas: hotels Claude suggested, with their address and links, to choose from
 //        `updates` are the trip details Claude understood; the browser applies them to its form
 //        with applyIntakeUpdates() (shared/intake.js), which checks each one, as the server did
@@ -348,6 +350,7 @@ export function registerIntakeRoutes(app, {
       updates: answer.updates,
       changed: applied.changed,
       onTopic: answer.onTopic,
+      skipsCurrent: !paused && answer.skipsCurrent === true,
       paused,
       turnsLeft,
       wrapUp,

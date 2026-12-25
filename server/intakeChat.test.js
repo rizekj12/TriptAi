@@ -67,6 +67,7 @@ describe("POST /api/intake/chats/:chatId/turns", () => {
       updates: { country: "Japan" },
       changed: ["country"],
       onTopic: true,
+      skipsCurrent: false,
       paused: false,
       turnsLeft: CHAT_TURN_LIMIT - 1,
       wrapUp: false,

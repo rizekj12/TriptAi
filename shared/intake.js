@@ -75,6 +75,9 @@ export const INTAKE_RESPONSE_SCHEMA = obj({
     home_airport: str,
   }),
   on_topic: { type: "boolean" },
+  // Their message says the question the app just asked (the first topic in its list) doesn't
+  // apply or they'd skip it ("we're driving" to the flights question)
+  skips_current: { type: "boolean" },
   reply: str,
   choices: list(str),
   // Hotels suggested in this reply: the app shows each with its address and links, to choose

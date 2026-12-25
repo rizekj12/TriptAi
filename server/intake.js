@@ -54,6 +54,8 @@ Trip details (updates):
 - plan_detail is "quick" when they're in a hurry or want just the essentials, "detailed" when they want it tailored.
 - travel_style is early_bird, night_owl or flexible. vacation_type is relaxation, adventure, constant (a packed schedule) or balanced.
 
+skips_current: true only when their message says the question the app just asked (the first topic in the app's list) doesn't apply to them, or that they'd rather skip it or haven't got that yet: for example "we're driving", "no flights" or "not booked yet" when asked about flights, "no thanks" when offered hotel ideas, "that's the only city" when asked about more cities, or "skip". Otherwise false: when they answer with details (those go in updates, or the form takes them), when they say something is booked (like "yes, our flights are booked": the form stays up so they can add it, so say in your reply to add it below), for side questions, and for other topics.
+
 choices: up to four short quick replies (under 30 characters each) the traveler might tap next, such as destination ideas or "Not sure yet". Leave it empty when a form under your message covers the next topic.`;
 
 // The conversation for the API: the transcript ([{ role: "user" | "assistant", text, kind? }],
@@ -123,7 +125,7 @@ export async function intakeReply({ transcript, text, formData, topics, today, t
   logger.info({ stopReason: message.stop_reason, usage: message.usage }, "Intake chat reply");
 
   if (message.stop_reason === "refusal") {
-    return { reply: "I can only help with planning your trip here. Shall we keep going?", onTopic: false, choices: [], updates: {} };
+    return { reply: "I can only help with planning your trip here. Shall we keep going?", onTopic: false, skipsCurrent: false, choices: [], updates: {} };
   }
   if (message.stop_reason === "max_tokens") throw new UserFacingError("The reply got cut off. Please try again.");
   const textBlock = message.content.find((b) => b.type === "text");
@@ -138,6 +140,7 @@ export async function intakeReply({ transcript, text, formData, topics, today, t
   return {
     reply,
     onTopic: parsed.on_topic !== false,
+    skipsCurrent: parsed.skips_current === true && parsed.on_topic !== false,
     choices: cleanChoices(parsed.choices),
     updates: fromResponse(parsed.updates),
     hotelIdeas: cleanHotelIdeas(parsed.hotel_ideas),
