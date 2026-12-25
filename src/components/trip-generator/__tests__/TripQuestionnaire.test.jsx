@@ -68,19 +68,19 @@ const startTrip = (plan) => {
 describe("TripQuestionnaire chat", () => {
   test("a Quick plan asks only the essentials and sends the form data", () => {
     const onComplete = setup();
-    expect(screen.getByText(/I'm your TriptAi travel planner/)).toBeInTheDocument();
+    expect(screen.getByText(/I am happy to help plan your next trip/)).toBeInTheDocument();
     startTrip(/in a hurry/);
     // Where they're staying comes right after the city's dates
     expect(screen.getByText(/Where are you staying in Tokyo/)).toBeInTheDocument();
     tap("Not booked yet");
     tap("No thanks"); // hotel suggestions
     tap("No, that's all");
-    expect(screen.getByText(/flights booked/)).toBeInTheDocument();
+    expect(screen.getByText(/Flights booked yet/)).toBeInTheDocument();
     tap("Not yet");
     pickStyle("Flexible", "Balanced");
 
     // Straight to the review: no detailed questions in a Quick plan
-    expect(screen.queryByText(/Who's coming along/)).toBeNull();
+    expect(screen.queryByText(/Who's coming with you/)).toBeNull();
     generate();
     const sent = onComplete.mock.calls[0][0];
     expect(sent.country).toBe("Japan");
@@ -118,7 +118,7 @@ describe("TripQuestionnaire chat", () => {
     tap("Not booked yet");
     tap("No thanks"); // hotel suggestions
     tap("Add another city");
-    expect(screen.getByText("Which city is next?")).toBeInTheDocument();
+    expect(screen.getByText("Where to after that?")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("City name"), { target: { value: "Kyoto" } });
     tap("Send");
     fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: "2030-04-04" } });
@@ -136,7 +136,7 @@ describe("TripQuestionnaire chat", () => {
 
   test("an old draft opens on the review as a Detailed plan, with everything No preference", () => {
     const onComplete = setup(oldDraft());
-    expect(screen.getByText(/Welcome back/)).toBeInTheDocument();
+    expect(screen.getByText(/welcome back/)).toBeInTheDocument();
     expect(screen.getAllByText("No preference").length).toBeGreaterThan(10);
     generate();
     const { preferences } = onComplete.mock.calls[0][0];
@@ -156,7 +156,7 @@ describe("TripQuestionnaire chat", () => {
     tap("Done");
     expect(screen.getByText("Couple · 3 adults · with a pet")).toBeInTheDocument();
     tap("No preference"); // budget
-    expect(screen.getByText(/what kind of place are you looking for/)).toBeInTheDocument();
+    expect(screen.getByText(/what kind of spot are you after/)).toBeInTheDocument();
     tap("Skip these"); // lodging: the stay isn't booked yet
     tap("No preference"); // splurge or save
     generate();
@@ -201,7 +201,7 @@ describe("TripQuestionnaire chat", () => {
     startTrip(/in a hurry/);
     expect(screen.getByRole("group", { name: "Where you're staying" })).toHaveTextContent("A hotelAn Airbnb or rentalFriends or familyNot booked yet");
     tap("A hotel");
-    expect(screen.getByText("Which hotel in Tokyo? Search for it, or just type its name.")).toBeInTheDocument();
+    expect(screen.getByText("Which hotel in Tokyo? Search for it, or just type the name.")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Hotel name"), { target: { value: "Hotel Gracery" } });
     tap("Send");
     tap("Add another city");
@@ -211,7 +211,7 @@ describe("TripQuestionnaire chat", () => {
     fireEvent.change(screen.getByLabelText("Check-out"), { target: { value: "2030-04-07" } });
     tap("Send");
     tap("An Airbnb or rental");
-    expect(screen.getByText(/Want to add your Airbnb's address\? It's optional/)).toBeInTheDocument();
+    expect(screen.getByText(/Got your Airbnb's address\? Totally optional/)).toBeInTheDocument();
     tap("Skip");
     tap("No, that's all");
     tap("Not yet");
@@ -232,12 +232,12 @@ describe("TripQuestionnaire chat", () => {
     setup(draft);
     editCard("Who's going & budget");
     tap("Skip these"); // who's going
-    expect(screen.getByText(/Your stays are sorted 🙌 What's your budget for the rest of the trip/)).toBeInTheDocument();
+    expect(screen.getByText(/Your stays are sorted 🙌 Roughly what do you want to spend on the rest/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Lodging" })).toBeNull();
     expect(screen.getByRole("button", { name: "Food" })).toBeInTheDocument();
     tap("No preference"); // budget
     // Straight to splurge or save (no lodging question), also without lodging
-    expect(screen.getByText("Anything you want to splurge or save on?")).toBeInTheDocument();
+    expect(screen.getByText("Anything you want to splurge on, or keep cheap?")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Lodging" })).toBeNull();
   });
 
@@ -251,7 +251,7 @@ describe("TripQuestionnaire chat", () => {
     tap("Done");
     tap("Skip these"); // sights, must-dos, avoid
     // Dining style, adventurousness and food tours are one card
-    expect(screen.getByText(/dietary needs from your profile in mind \(Vegan\)/)).toBeInTheDocument();
+    expect(screen.getByText(/dietary needs from your profile \(Vegan\)/)).toBeInTheDocument();
     tap("Street food");
     tap("Try everything");
     tap("Yes");
@@ -303,8 +303,25 @@ describe("TripQuestionnaire typing to the AI", () => {
     tap("No thanks"); // hotel suggestions
     tap("No, that's all");
     // A detailed plan (typing counts as one): its travel-day details come next
-    expect(screen.getByText(/details about your travel days/)).toBeInTheDocument();
+    expect(screen.getByText(/about your travel days/)).toBeInTheDocument();
     expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  test("typing an answer to a question with its own form (driving, not flying) moves on from it", async () => {
+    sendIntakeTurn.mockResolvedValue(reply({ reply: "A road trip, nice.", skipsCurrent: true }));
+    setup();
+    startTrip(/in a hurry/);
+    tap("Not booked yet");
+    tap("No thanks"); // hotel suggestions
+    tap("No, that's all");
+    expect(screen.getByText(/Flights booked yet/)).toBeInTheDocument();
+    type("We're driving");
+
+    expect(await screen.findByText("A road trip, nice.")).toBeInTheDocument();
+    expect(sendIntakeTurn.mock.calls[0][1].remaining[0]).toBe("flights");
+    // The flights form is gone and the next question is asked
+    expect(screen.queryByRole("button", { name: "Not yet" })).toBeNull();
+    expect(screen.getByText(/How do you like to travel/)).toBeInTheDocument();
   });
 
   test("a side question keeps the question it interrupted, and the AI's suggestions send as messages", async () => {
@@ -313,12 +330,12 @@ describe("TripQuestionnaire typing to the AI", () => {
       .mockResolvedValueOnce(reply({ reply: "Thailand it is!", updates: { country: "Thailand" } }));
     setup();
     tap("Help me choose");
-    expect(screen.getByText(/I'll suggest a few places/)).toBeInTheDocument();
+    expect(screen.getByText(/I'll throw out a few places/)).toBeInTheDocument();
     type("Somewhere warm in March");
 
     expect(await screen.findByText("Somewhere warm in March? A few ideas:")).toBeInTheDocument();
     // The country question isn't asked again, and its control is still there
-    expect(screen.getAllByText(/I'll suggest a few places/)).toHaveLength(1);
+    expect(screen.getAllByText(/I'll throw out a few places/)).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Pick Japan" })).toBeInTheDocument();
 
     tap("Thailand");
@@ -327,7 +344,7 @@ describe("TripQuestionnaire typing to the AI", () => {
     expect(body.text).toBe("Thailand");
     // Only what came after the last typed message goes along
     expect(body.recent).toEqual([]);
-    expect(screen.getByText("Which city in Thailand are you starting in?")).toBeInTheDocument();
+    expect(screen.getByText("Where in Thailand are you starting?")).toBeInTheDocument();
   });
 
   test("off topic too often pauses typing until an answer is tapped", async () => {
@@ -369,9 +386,9 @@ describe("TripQuestionnaire typing to the AI", () => {
     const onComplete = setup();
     startTrip(/in a hurry/);
     tap("Not booked yet");
-    expect(screen.getByText("OK! Do you need some hotel suggestions for Tokyo?")).toBeInTheDocument();
+    expect(screen.getByText("No worries! Want a few hotel ideas for Tokyo?")).toBeInTheDocument();
     tap("Yes, suggest some");
-    expect(screen.getByText("Great! What kind of hotel are you after in Tokyo?")).toBeInTheDocument();
+    expect(screen.getByText("On it. What kind of place are you after in Tokyo?")).toBeInTheDocument();
     tap("Near nightlife");
     tap("Mid-range");
     tap("Done");
@@ -381,10 +398,10 @@ describe("TripQuestionnaire typing to the AI", () => {
     expect(screen.getByText("Can you suggest a few mid-range hotels in Tokyo, near the nightlife?")).toBeInTheDocument();
     const [, body] = sendIntakeTurn.mock.calls[0];
     expect(body.text).toBe("Can you suggest a few mid-range hotels in Tokyo, near the nightlife?");
-    expect(body.recent).toEqual(expect.arrayContaining([{ role: "assistant", text: "OK! Do you need some hotel suggestions for Tokyo?" }, { role: "user", text: "Mid-range · Near nightlife" }]));
+    expect(body.recent).toEqual(expect.arrayContaining([{ role: "assistant", text: "No worries! Want a few hotel ideas for Tokyo?" }, { role: "user", text: "Mid-range · Near nightlife" }]));
 
     // The next question still comes after the ideas
-    expect(screen.getByText("Are you visiting any other cities on this trip?")).toBeInTheDocument();
+    expect(screen.getByText("Anywhere else on this trip?")).toBeInTheDocument();
     tap("Choose Hotel Gracery Shinjuku");
     tap("No, that's all");
     tap("Not yet");
@@ -410,7 +427,7 @@ describe("TripQuestionnaire typing to the AI", () => {
     tap("Skip these"); // who's going
     tap("No preference"); // budget
     // No lodging question: straight to splurge or save
-    expect(screen.getByText("Anything you want to splurge or save on?")).toBeInTheDocument();
+    expect(screen.getByText("Anything you want to splurge on, or keep cheap?")).toBeInTheDocument();
     expect(onComplete).not.toHaveBeenCalled();
   });
 
@@ -424,7 +441,7 @@ describe("TripQuestionnaire typing to the AI", () => {
     type("Let's do the Park Hyatt Tokyo");
     expect(await screen.findByText("Park Hyatt Tokyo is a classic.")).toBeInTheDocument();
     // Straight on: nothing more about the hotel
-    expect(screen.getByText("Are you visiting any other cities on this trip?")).toBeInTheDocument();
+    expect(screen.getByText("Anywhere else on this trip?")).toBeInTheDocument();
     tap("No, that's all");
     tap("Not yet");
     pickStyle("Flexible", "Balanced");
@@ -446,12 +463,12 @@ describe("TripQuestionnaire typing to the AI", () => {
     type("We're at Hotel Nowhere");
     expect(await screen.findByText(/Do you want to send me the address\?/)).toBeInTheDocument();
     // The hotel card waits, with the name filled in
-    expect(screen.getByText("You can add the address here too, or tap Send to skip it 👇")).toBeInTheDocument();
+    expect(screen.getByText("Add the address here if you have it, or tap Send to skip 👇")).toBeInTheDocument();
     expect(screen.getByLabelText("Hotel name")).toHaveValue("Hotel Nowhere");
 
     type("no, I don't have it");
     expect(await screen.findByText("No worries!")).toBeInTheDocument();
-    expect(screen.getByText("Are you visiting any other cities on this trip?")).toBeInTheDocument();
+    expect(screen.getByText("Anywhere else on this trip?")).toBeInTheDocument();
     tap("No, that's all");
     tap("Not yet");
     pickStyle("Flexible", "Balanced");
@@ -513,7 +530,7 @@ describe("TripQuestionnaire typing to the AI", () => {
     tap("Choose Park Hyatt Tokyo");
     expect(screen.getByText("Let's go with Park Hyatt Tokyo")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Choose Park Hyatt Tokyo" })).toHaveTextContent("Chosen");
-    expect(screen.getByText("Are you visiting any other cities on this trip?")).toBeInTheDocument();
+    expect(screen.getByText("Anywhere else on this trip?")).toBeInTheDocument();
     tap("No, that's all");
     tap("Not yet");
     pickStyle("Flexible", "Balanced");
@@ -527,21 +544,21 @@ describe("TripQuestionnaire typing to the AI", () => {
 
   test("picking a country or city gets a short comment before the next question", async () => {
     commentOnPick.mockReset()
-      .mockResolvedValueOnce({ comment: "Great choice! Amazing food and temples 🍜⛩️" })
+      .mockResolvedValueOnce({ comment: "Oh, Japan! Go to Fushimi Inari at sunrise, before the crowds ⛩️" })
       .mockResolvedValueOnce({ comment: null });
     setup(null, { pickComments: true });
     tap(/in a hurry/);
     tap("Pick Japan");
     tap("Send");
     expect(screen.getByLabelText("TriptAi is typing")).toBeInTheDocument();
-    expect(await screen.findByText("Great choice! Amazing food and temples 🍜⛩️")).toBeInTheDocument();
+    expect(await screen.findByText("Oh, Japan! Go to Fushimi Inari at sunrise, before the crowds ⛩️")).toBeInTheDocument();
     expect(commentOnPick).toHaveBeenCalledWith({ kind: "country", pick: "Japan", country: "Japan" });
-    expect(screen.getByText("Which city in Japan are you starting in?")).toBeInTheDocument();
+    expect(screen.getByText("Where in Japan are you starting?")).toBeInTheDocument();
 
     // No comment: straight on
     fireEvent.change(screen.getByLabelText("City name"), { target: { value: "Tokyo" } });
     tap("Send");
-    expect(await screen.findByText("When will you be in Tokyo? 📅")).toBeInTheDocument();
+    expect(await screen.findByText("When are you in Tokyo? 📅")).toBeInTheDocument();
     expect(commentOnPick).toHaveBeenLastCalledWith({ kind: "city", pick: "Tokyo", country: "Japan", after: null });
   });
 
