@@ -381,6 +381,9 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
                 if (changed.includes('country')) [...done].filter((k) => perCity.test(k)).forEach((k) => done.delete(k));
                 // Talking about the trip instead of picking how to start is an answer too
                 if (askedKey === 'plan' && res.onTopic) done.add('plan');
+                // They said the question being asked doesn't apply, or they'd skip it ("we're driving"
+                // to flights): move on, so its controls don't stay up
+                if (askedKey && askedKey !== 'review' && res.skipsCurrent) done.add(askedKey);
                 for (const q of buildQuestions(next)) if (q.filled?.(next)) done.add(q.key);
                 return done;
             });
