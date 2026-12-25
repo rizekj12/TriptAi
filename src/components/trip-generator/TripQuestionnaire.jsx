@@ -211,7 +211,7 @@ function Typing() {
 // answers, and fills in whatever it understood (the questions it covers are skipped). The next
 // question is still asked here, with its controls, so the trip can always be finished by
 // tapping, even when the chat's limits are reached. `tripId`: the draft being continued, if any.
-// `pickComments`: a short AI comment after a country or city is picked ("Great choice! ...").
+// `pickComments`: a short AI comment after a country or city is picked ("Oh, Kyoto! Go to Fushimi Inari at sunrise, before the crowds").
 const COMMENT_WAIT_MS = 6000;
 export default function TripQuestionnaire({ onComplete, isGenerating, initialFormData, initialCountry = '', onHome, botDelay = 600, tripId = null, pickComments = true }) {
     const [formData, setFormData] = useState(() =>
@@ -435,8 +435,8 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
 
     const onReview = current.key === 'review';
     const reviewText = log.length
-        ? "That's everything I need! 🎉 Here's your trip. Tap Edit to change anything, or let's build your itinerary."
-        : "Welcome back! 👋 Here's your trip so far. Tap Edit to change anything, or let's build your itinerary.";
+        ? "That's all I need! 🎉 Here's your trip. Tap Edit to tweak anything, or let's build your itinerary."
+        : "Hey, welcome back! 👋 Here's where we left off. Tap Edit to tweak anything, or let's build your itinerary.";
 
     const generateButton = (
         <button

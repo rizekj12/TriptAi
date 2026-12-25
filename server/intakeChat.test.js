@@ -247,10 +247,10 @@ describe("POST /api/intake/comment", () => {
   test("comments on a picked country or city, counted toward today's allowance", async () => {
     pickComment.mockReset().mockImplementation(async ({ usage }) => {
       usage.add("claude-haiku-5-5", { input_tokens: 150, output_tokens: 40 });
-      return "Great choice! Amazing beaches 🏖️";
+      return "Oh, Mexico! Get tacos al pastor from a street stand 🌮";
     });
     const res = await comment({ kind: "country", pick: "dominican republic" });
-    expect(res.body).toEqual({ comment: "Great choice! Amazing beaches 🏖️" });
+    expect(res.body).toEqual({ comment: "Oh, Mexico! Get tacos al pastor from a street stand 🌮" });
     expect(pickComment).toHaveBeenCalledWith(expect.objectContaining({ kind: "country", pick: "Dominican Republic", country: "Dominican Republic", after: null }));
     expect(db.rows("intake_turns")).toEqual([expect.objectContaining({ user_id: OWNER.id, chat_id: null, tokens: 190 })]);
 

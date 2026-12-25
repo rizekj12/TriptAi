@@ -41,17 +41,17 @@ const MAX_TOPICS = 6;
 
 export const MESSAGES = {
   hotelNotFound: (name) =>
-    `I couldn't find the address of ${name} on the map. Do you want to send me the address? If not, no worries: I can plan around the hotel's name.`,
-  addressNotFound: "I couldn't find that address on the map. Could you check it? Or skip it, and I'll plan around the hotel's name.",
-  paused: "Let's get back to your trip! For now, answer with the options below and you can type again after.",
-  chatFull: "We've covered a lot in this chat! Finish the last few questions with the options below and your trip will be ready to create.",
+    `I couldn't find the address of ${name} on the map. Do you want to send me the address? No worries if not, I can plan around the hotel's name.`,
+  addressNotFound: "Hmm, I couldn't find that address on the map. Mind checking it? Or skip it and I'll plan around the hotel's name.",
+  paused: "Ha, let's get back to your trip! Answer this one with the options below, then you can type again.",
+  chatFull: "We've covered a lot! Finish the last few questions with the options below and your trip's ready to create.",
   daily: (hours) =>
-    `You've reached today's limit for chatting with your trip planner. Your answers are saved, so you can keep chatting in about ${hours} hour${hours === 1 ? "" : "s"}, or finish now with the options below.`,
+    `You've reached today's limit for chatting with your trip planner. Everything's saved, so we can pick this up in about ${hours} hour${hours === 1 ? "" : "s"}, or you can finish now with the options below.`,
 };
 const PROBLEM_NOTES = {
   past_dates: "Those dates have already passed, so I haven't saved them.",
-  bad_dates: "The check-out date needs to be after check-in, so I haven't saved those dates.",
-  unknown_country: "I couldn't find that destination in our list, so please pick the country below.",
+  bad_dates: "Check-out needs to come after check-in, so I haven't saved those dates.",
+  unknown_country: "I couldn't find that destination in our list. Can you pick the country below?",
 };
 
 
