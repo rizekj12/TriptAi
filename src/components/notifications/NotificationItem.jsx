@@ -29,7 +29,7 @@ export default function NotificationItem({ notification: n, onOpen, compact = fa
   const text = <span className={unread ? "font-semibold text-gray-900" : "text-gray-700"}>{notificationText(n, homeCountry)}</span>;
 
   return (
-    <li className={`flex gap-3 ${compact ? "px-4 py-3" : "rounded-xl p-4"} ${unread ? "bg-orchid-50/60" : ""}`}>
+    <li className={`flex gap-3 ${compact ? "px-4 py-3" : "border-b-2 border-brand-100 px-2 py-4"} ${unread ? "bg-orchid-50/60" : ""}`}>
       <span className={`flex h-9 w-9 flex-none items-center justify-center rounded-full ${style}`}>
         <Icon size={17} />
       </span>
