@@ -314,6 +314,19 @@ In production one Node server serves both the API and the built app; it listens 
 3. **Settings**: Networking → Generate Domain; Deploy → Healthcheck Path `/health`.
 4. Add the Railway URL to Supabase (**Site URL** and **Redirect URLs**, e.g. `https://<app>.up.railway.app/**`) and to Google Cloud (**Authorized JavaScript origins**).
 
+## Releasing
+
+TriptAi uses [semantic versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`): **major** for big or breaking changes (e.g. a new trip data model), **minor** for new features, **patch** for bug fixes only. The version lives in `package.json`, is shown at the bottom of Profile → Account (`TriptAi v1.2.0`), and changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+While working, add a line under `## [Unreleased]` in the changelog for anything users would notice. To cut a release:
+
+1. In `CHANGELOG.md` on `dev`, move the `Unreleased` entries under a new heading such as `## [1.1.0] - 2027-03-01`, leaving an empty `Unreleased` section at the top.
+2. Merge `dev` into `main` as usual, then check out and pull `main` locally.
+3. Run `npm version <x.y.z>` (or `npm version minor` / `patch` / `major`). This bumps `package.json` and `package-lock.json`, commits, and creates the `v<x.y.z>` tag.
+4. Run `git push --follow-tags`. The tag starts the production workflow, which publishes the Docker image as `ghcr.io/rizekj12/triptai:<x.y.z>` (and `:latest`), so a deploy can be rolled back to a known version.
+5. Publish a **GitHub Release** for the tag (Releases → Draft a new release → pick the tag → "Generate release notes", trimmed to the changelog entries).
+6. Bring the version commit back into `dev` (a `main` → `dev` PR), so the next build from `dev` shows the new version.
+
 ## Roadmap
 
 ### Next features
