@@ -40,11 +40,7 @@ export default function AppHeader({ sticky = false, quizStyle = false }) {
       )}
       <div className={`flex items-center justify-between gap-3 px-4 py-3 sm:px-6 ${quizStyle ? "" : "mx-auto max-w-7xl"}`}>
         <Link to="/" className="flex min-w-0 items-center gap-2.5" aria-label="TriptAi home">
-          {quizStyle ? (
-            <img src="/illustrations/triptai-logo-thin.svg" alt="" className="h-9 w-auto" />
-          ) : (
-            <Logo markClassName="h-9 w-9" textClassName="text-xl sm:text-2xl" colors={{ ai: "#ff9f16" }} />
-          )}
+          <Logo className="h-9 sm:h-10" alt="" />
         </Link>
 
         <div className="flex flex-none items-center gap-2 sm:gap-3">

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Plus, Trash2, MoreVertical, RotateCcw, Download, Loader2, Compass, LogOut, Plane, History } from "lucide-react";
+import { Plus, Trash2, MoreVertical, RotateCcw, Download, Loader2, Compass, LogOut, History } from "lucide-react";
 import { useTrips, useDeleteTrip, useStartGeneration, useDownloadPdf } from "../hooks/useTrips";
 import { useClickOutside } from "../hooks/useClickOutside";
 import { useAuth } from "../context/AuthContext";
@@ -10,7 +10,7 @@ import BottomTabBar from "../components/BottomTabBar";
 import TripThumb from "../components/dashboard/TripThumb";
 import NextTripCard from "../components/dashboard/NextTripCard";
 import FirstTripHero from "../components/dashboard/FirstTripHero";
-import { TravelStats, TripIdeas, HeadingIcon } from "../components/dashboard/Sidebar";
+import { TravelStats, TripIdeas, HeadingIcon, SlimPlane } from "../components/dashboard/Sidebar";
 import { formatRange } from "../utils/calendar";
 import { describeTrips, tripBadge, travelStats, firstName, BADGE_TONES } from "../utils/dashboard";
 
@@ -144,7 +144,7 @@ export default function DashboardPage() {
             <section className="border-b-2 border-brand-100 py-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 text-xl font-extrabold">
-                  <HeadingIcon icon={Plane} />
+                  <HeadingIcon icon={SlimPlane} />
                   Upcoming trips
                   <span className="rounded-full bg-orchid-100 px-2.5 py-0.5 text-sm text-orchid-800">{upcoming.length}</span>
                 </h2>

@@ -2,17 +2,16 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import {
-  ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, FileDown, Hotel, MapPin, Send,
+  ArrowLeft, ArrowRight, ArrowUp, BedDouble, CalendarDays, Check, ChevronLeft, ChevronRight, Download, FileDown, MapPin,
   Sparkles, Ticket, Users, UtensilsCrossed,
 } from "lucide-react";
-import { LogoMark } from "../components/Logo";
+import Logo, { LogoMark } from "../components/Logo";
 
 // Public landing page for signed-out visitors at "/": what TriptAi does, with a live-looking
 // preview of the planning chat and of the itinerary it produces. "Get started" and "Sign in"
 // go to the sign-up / sign-in screens. Colors and shapes follow the sign-in and quiz screens.
 
 const CLOUD = "#e8f6f5";
-const GOLD = "#ff9f16";
 
 const maskOf = (src) => ({
   WebkitMaskImage: `url(${src})`,
@@ -50,7 +49,7 @@ function Hero() {
       <div aria-hidden="true" className="cloud-drift cloud-drift-alt pointer-events-none absolute -right-[10%] top-[4%] -z-10 aspect-[1200/756] w-[50vw] max-w-[600px] -scale-x-100" style={{ ...maskOf("/illustrations/cloud.png"), backgroundColor: CLOUD }} />
 
       <nav className="flex items-center justify-between gap-3 px-4 py-4 sm:px-6">
-        <img src="/illustrations/triptai-logo-thin.svg" alt="TriptAi" className="h-9 w-auto sm:h-10" />
+        <Logo className="h-9 sm:h-10" />
         <div className="flex items-center gap-2 sm:gap-3">
           <Link to="/signin" className="rounded-full px-4 py-2 text-sm font-bold text-[#2b4142] transition hover:bg-white/60">
             Sign in
@@ -102,13 +101,13 @@ function Previews() {
   return (
     <section id="preview" className="scroll-mt-6 px-4 sm:px-6" aria-labelledby="preview-title">
       <h2 id="preview-title" className="sr-only">A preview of planning a trip with TriptAi</h2>
-      <div className="mx-auto grid max-w-6xl items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
+      <div className="mx-auto grid max-w-2xl items-start gap-10 lg:max-w-6xl lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
         <div>
           <PreviewLabel step="1" title="Tell us about your trip" text="A friendly chat, one question at a time. Tap an answer or type your own." />
           <ChatPreview />
         </div>
         <div>
-          <PreviewLabel step="2" title="Get every day planned" text="Your itinerary, day by day, with the route on a map and tonight's hotel." />
+          <PreviewLabel step="2" title="Get every day planned" text="Every day mapped out, with directions to each stop and tonight's hotel." />
           <ItineraryPreview />
         </div>
       </div>
@@ -119,27 +118,31 @@ function Previews() {
 function PreviewLabel({ step, title, text }) {
   return (
     <div className="mb-4 flex items-start gap-3">
-      <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-[#ff9f16] font-extrabold text-[#1f3a40]">{step}</span>
+      <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-[#ff9f16] font-extrabold text-[#1f3a40] sm:h-9 sm:w-9">{step}</span>
       <div>
-        <h3 className="text-xl font-extrabold">{title}</h3>
-        <p className="mt-0.5 text-[15px] text-slate-600">{text}</p>
+        <h3 className="text-lg font-extrabold sm:text-xl">{title}</h3>
+        <p className="mt-0.5 text-sm text-slate-600 sm:text-[15px]">{text}</p>
       </div>
     </div>
   );
 }
 
-/* ---------- Chat preview: the quiz's look, playing a short conversation on a loop ---------- */
+/* ---------- Chat preview: the planning chat's look (TripQuestionnaire), playing a short conversation on a loop ---------- */
 
+// Lines from the real chat (chatQuestions.jsx), with the kind of tip it gives after each pick
 const CONVERSATION = [
-  { from: "bot", text: "Hi! Where are you dreaming of going?" },
-  { from: "you", text: "Spain 🇪🇸" },
-  { from: "bot", text: "Oh, Spain is so good. Which cities, and when?" },
-  { from: "you", text: "Barcelona, May 12 to 16" },
-  { from: "bot", text: "What kind of trip is it?" },
-  { from: "you", text: "Food, architecture and a little beach time" },
-  { from: "bot", text: "Love it. Save room for tapas in El Born! Building your 5-day plan now…" },
+  { from: "bot", text: "Hi! I am happy to help plan your next trip. Do you already know where you'd like to go?", step: 0 },
+  { from: "you", text: "I know where", step: 0 },
+  { from: "bot", text: "So, where are we going? 🌍", step: 0 },
+  { from: "you", text: "Spain", step: 0 },
+  { from: "bot", text: "Spain, nice! Where are you starting?", step: 0 },
+  { from: "you", text: "Barcelona", step: 0 },
+  { from: "bot", text: "Barcelona! Book the Sagrada Família for first thing in the morning, before the crowds. When are you there? 📅", step: 0 },
+  { from: "you", text: "May 12 to 16", step: 0 },
+  { from: "bot", text: "Where are you staying in Barcelona? 🏨", step: 1 },
 ];
-const CHIPS = ["Relaxed pace", "Packed days", "A bit of both"];
+const CHAT_STEPS = ["Where & when", "Where you'll stay", "Flights", "Who's going & budget", "Pace & style", "Interests & food", "Getting around & extras"];
+const CHIPS = ["A hotel", "An Airbnb or rental", "Friends or family", "Not booked yet"];
 
 function ChatPreview() {
   const reduceMotion = useReducedMotion();
@@ -147,85 +150,96 @@ function ChatPreview() {
   const [shown, setShown] = useState(reduceMotion ? CONVERSATION.length : 1);
   useEffect(() => {
     if (reduceMotion) return undefined;
-    const delay = shown >= CONVERSATION.length ? 4000 : 1300;
+    const delay = shown >= CONVERSATION.length ? 4500 : 1400;
     const timer = setTimeout(() => setShown((n) => (n >= CONVERSATION.length ? 1 : n + 1)), delay);
     return () => clearTimeout(timer);
   }, [shown, reduceMotion]);
 
   const messages = CONVERSATION.slice(0, shown);
   const botIsNext = shown < CONVERSATION.length && CONVERSATION[shown].from === "bot";
+  const step = messages[messages.length - 1].step;
+  const finished = shown >= CONVERSATION.length;
+  // Steps before the current one are full; the first fills as the conversation goes
+  const fills = CHAT_STEPS.map((_, i) => (i < step ? 1 : i === step && i === 0 ? Math.min(1, shown / 8) : 0));
 
   return (
     <div
       role="img"
-      aria-label="Preview of the TriptAi planning chat: it asks where you're going, which cities and dates, and what kind of trip you want, then builds the plan."
-      className="flex h-[440px] flex-col overflow-hidden rounded-[28px] border-2 border-[#44605e] bg-[#cdeae8] shadow-[0_12px_40px_rgba(43,65,66,0.15)] sm:h-[480px]"
+      aria-label="Preview of the TriptAi planning chat: it asks where you're going, which city and when, with a tip about Barcelona, then where you're staying."
+      className="flex h-[440px] flex-col rounded-[22px] bg-[#cdeae8]/40 p-2 sm:h-[500px] sm:rounded-[28px] sm:p-3"
     >
-      {/* Progress bar, like the quiz */}
-      <div className="flex gap-1.5 px-5 pt-4" aria-hidden="true">
-        {[1, 1, Math.min(1, shown / CONVERSATION.length), 0, 0].map((fill, i) => (
-          <div key={i} className="h-2 flex-1 overflow-hidden rounded-full bg-white/60">
-            <div className="h-full rounded-full bg-brand-600 transition-[width] duration-700" style={{ width: `${fill * 100}%` }} />
-          </div>
-        ))}
-      </div>
-
-      <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 overflow-hidden px-4 py-4">
-        {messages.map((m, i) => (
-          <motion.div
-            key={`${i}-${m.text}`}
-            initial={reduceMotion ? false : { opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-            className={m.from === "bot" ? "flex items-end gap-2" : "flex justify-end"}
-          >
-            {m.from === "bot" && (
-              <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-ink-50 shadow-sm ring-1 ring-ink-200">
-                <LogoMark className="h-5 w-5" />
-              </span>
-            )}
-            <div
-              className={
-                m.from === "bot"
-                  ? "max-w-[85%] rounded-2xl rounded-bl-md bg-white px-4 py-2.5 text-[15px] leading-relaxed text-slate-800 shadow-sm"
-                  : "max-w-[80%] rounded-2xl rounded-br-md bg-[#44605e] px-4 py-2.5 text-[15px] font-medium leading-relaxed text-white shadow-sm"
-              }
-            >
-              {m.text}
+      {/* Sectioned progress bar with the current step under it */}
+      <div aria-hidden="true" className="flex-none px-1 pb-2">
+        <div className="flex gap-1 sm:gap-1.5">
+          {fills.map((fill, i) => (
+            <div key={i} className={`h-2 flex-1 overflow-hidden rounded-full ${i === step ? "bg-white" : "bg-white/55"}`}>
+              <div className="h-full rounded-full bg-brand-600 transition-[width] duration-700" style={{ width: `${fill * 100}%` }} />
             </div>
-          </motion.div>
-        ))}
-        {botIsNext && !reduceMotion && (
-          <div className="flex items-end gap-2">
-            <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-ink-50 shadow-sm ring-1 ring-ink-200">
-              <LogoMark className="h-5 w-5" />
-            </span>
-            <span className="flex gap-1 rounded-2xl rounded-bl-md bg-white px-4 py-3.5 shadow-sm">
-              {[0, 150, 300].map((d) => (
-                <span key={d} className="h-2 w-2 animate-bounce rounded-full bg-ink-300" style={{ animationDelay: `${d}ms` }} />
-              ))}
-            </span>
-          </div>
-        )}
+          ))}
+        </div>
+        <p className="pt-1.5 text-center text-[11px] font-medium text-[#44605e] sm:text-xs">Planning your trip · {CHAT_STEPS[step]}</p>
       </div>
 
-      {/* The answer box */}
-      <div className="flex-none px-2.5 pb-2.5">
-        <div className="rounded-[24px] border border-slate-200 bg-white px-4 py-3 shadow-[0_4px_24px_rgba(15,23,42,0.08)]">
-          <div className="flex flex-wrap items-center gap-2">
-            {CHIPS.map((c, i) => (
-              <span
-                key={c}
-                className={`rounded-full border-2 px-3.5 py-1.5 text-sm font-medium ${
-                  i === 2 ? "border-[#44605e] bg-[#44605e] text-white" : "border-slate-300 bg-white text-slate-700"
-                }`}
+      {/* The chat's bounds: conversation on top, input box at the bottom */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[20px] border-2 border-[#44605e] bg-[#cdeae8] shadow-[0_12px_40px_rgba(43,65,66,0.15)] sm:rounded-[24px]">
+        <div className="flex min-h-0 flex-1 flex-col justify-end gap-2.5 overflow-hidden px-3 py-3 sm:gap-3 sm:px-4 sm:py-4">
+          {messages.map((m, i) => (
+            <motion.div
+              key={`${i}-${m.text}`}
+              initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className={m.from === "bot" ? "flex items-end gap-2" : "flex justify-end"}
+            >
+              {m.from === "bot" && <BotAvatar />}
+              <div
+                className={
+                  m.from === "bot"
+                    ? "max-w-[85%] rounded-2xl rounded-bl-md bg-slate-100 px-3.5 py-2 text-sm leading-relaxed text-slate-800 shadow-sm sm:px-4 sm:py-2.5 sm:text-[15px]"
+                    : "max-w-[80%] rounded-2xl rounded-br-md bg-[#44605e] px-3.5 py-2 text-sm font-medium leading-relaxed text-white shadow-sm sm:px-4 sm:py-2.5 sm:text-[15px]"
+                }
               >
-                {c}
+                {m.text}
+              </div>
+            </motion.div>
+          ))}
+          {botIsNext && !reduceMotion && (
+            <div className="flex items-end gap-2">
+              <BotAvatar />
+              <span className="flex gap-1 rounded-2xl rounded-bl-md bg-slate-100 px-4 py-3.5 shadow-sm">
+                {[0, 150, 300].map((d) => (
+                  <span key={d} className="h-2 w-2 animate-bounce rounded-full bg-ink-300" style={{ animationDelay: `${d}ms` }} />
+                ))}
               </span>
-            ))}
-            <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-[#ff9f16] px-4 py-1.5 text-sm font-bold text-[#1f3a40]">
-              Send <Send size={14} aria-hidden="true" />
-            </span>
+            </div>
+          )}
+        </div>
+
+        {/* The input box: the question's answer chips, and a message box under them */}
+        <div className="flex-none px-2 pb-2 sm:px-2.5 sm:pb-2.5">
+          <div className="rounded-[20px] border border-slate-200 bg-white px-3 py-2.5 shadow-[0_4px_24px_rgba(15,23,42,0.08)] sm:rounded-[24px] sm:px-4 sm:py-3">
+            <div className="flex min-h-[34px] flex-wrap items-center gap-1.5 sm:gap-2">
+              {finished ? (
+                CHIPS.map((c, i) => (
+                  <span
+                    key={c}
+                    className={`whitespace-nowrap rounded-full border-2 px-3 py-1 text-xs font-medium sm:px-3.5 sm:py-1.5 sm:text-sm ${
+                      i === 0 ? "border-[#44605e] bg-[#44605e] text-white" : "border-slate-300 bg-white text-slate-700"
+                    }`}
+                  >
+                    {c}
+                  </span>
+                ))
+              ) : (
+                <span className="text-sm text-slate-400">TriptAi is typing…</span>
+              )}
+            </div>
+            <div className="mt-2 flex items-center gap-2 border-t border-slate-100 pt-2">
+              <span className="flex min-h-[36px] flex-1 items-center rounded-2xl bg-slate-50 px-3.5 text-sm text-slate-400">Or type a message…</span>
+              <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-[#2b4142] text-white">
+                <ArrowUp size={17} aria-hidden="true" />
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -233,131 +247,200 @@ function ChatPreview() {
   );
 }
 
-/* ---------- Itinerary preview: day strip, map and the day's plan ---------- */
+function BotAvatar() {
+  return (
+    <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-ink-50 shadow-sm ring-1 ring-ink-200 sm:h-8 sm:w-8">
+      <LogoMark className="h-4 w-4 sm:h-5 sm:w-5" />
+    </span>
+  );
+}
+
+/* ---------- Itinerary preview: a small copy of the trip page (TripPage) ---------- */
 
 const DAYS = [
-  { n: 1, date: "Mon, May 12" },
-  { n: 2, date: "Tue, May 13" },
-  { n: 3, date: "Wed, May 14" },
-  { n: 4, date: "Thu, May 15" },
+  { n: 1, date: "May 12" },
+  { n: 2, date: "May 13" },
+  { n: 3, date: "May 14" },
+  { n: 4, date: "May 15" },
+  { n: 5, date: "May 16" },
 ];
+const TABS = ["Itinerary", "Local events", "Food map", "Reservations"];
 const STOPS = [
-  { time: "9:00", name: "Sagrada Família", note: "Book the 9am slot, before the crowds", x: 70, y: 30 },
-  { time: "11:30", name: "Hospital de Sant Pau", note: "10 min walk · Modernist courtyards", x: 82, y: 18 },
-  { time: "13:30", name: "Lunch at Mercat de la Boqueria", note: "Tapas at the counter bars", x: 40, y: 62 },
-  { time: "16:00", name: "Gothic Quarter walk", note: "Cathedral, Plaça Reial, hidden squares", x: 50, y: 74 },
-  { time: "19:30", name: "Sunset at Barceloneta", note: "Paella on the beachfront", x: 64, y: 88 },
+  { name: "Sagrada Família", address: "C/ de Mallorca, 401", cost: "€26", book: true, done: true, x: 70, y: 30 },
+  { name: "Hospital de Sant Pau", address: "C/ de Sant Antoni Maria Claret, 167", cost: "€16", book: true, x: 82, y: 18 },
+  { name: "Mercat de la Boqueria", address: "La Rambla, 91", x: 40, y: 62 },
+  { name: "Gothic Quarter walk", address: "Plaça Nova", x: 50, y: 74 },
+  { name: "Sunset at Barceloneta", address: "Passeig Marítim", x: 64, y: 88 },
 ];
+const PIN = "#ee8d3b"; // the trip map's pin color (utils/theme.js)
 
 function ItineraryPreview() {
   return (
     <div
       role="img"
-      aria-label="Preview of a TriptAi itinerary: day 2 in Barcelona, with a map of five stops from the Sagrada Família to sunset at Barceloneta beach, and tonight's hotel."
-      className="overflow-hidden rounded-[28px] border-2 border-[#44605e] bg-white shadow-[0_12px_40px_rgba(43,65,66,0.15)]"
+      aria-label="Preview of a TriptAi itinerary: day 2 of 5 in Barcelona, with a map of five stops from the Sagrada Família to sunset at Barceloneta beach, directions for each stop, and tonight's hotel."
+      className="overflow-hidden rounded-[22px] border-2 border-[#44605e] bg-brand-200 shadow-[0_12px_40px_rgba(43,65,66,0.15)] sm:rounded-[28px]"
     >
-      {/* Trip header over the destination photo */}
-      <div className="relative h-32 sm:h-36">
-        <img src="/destinations/spain.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/30 to-transparent" />
-        <div className="absolute inset-x-4 bottom-3 flex items-end justify-between gap-3 text-white sm:inset-x-5">
-          <div>
-            <p className="text-xs font-extrabold uppercase tracking-wider text-coral-300">5 days · Spain</p>
-            <p className="font-logo text-2xl leading-tight [font-synthesis:none] sm:text-3xl">🇪🇸 Barcelona</p>
-          </div>
-          <span className="flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-bold text-[#2b4142]">
-            <FileDown size={14} aria-hidden="true" /> PDF
-          </span>
+      {/* Trip header: aqua over the destination photo */}
+      <div
+        className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-slate-200 bg-cover bg-center px-3 py-2.5 sm:px-4"
+        style={{ backgroundImage: "linear-gradient(rgba(205,234,232,0.58), rgba(205,234,232,0.58)), url('/destinations/spain.jpg')" }}
+      >
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600">
+          <ArrowLeft size={15} aria-hidden="true" />
+          <span className="hidden sm:inline">Dashboard</span>
+        </span>
+        <div className="min-w-0 text-center">
+          <p className="truncate text-[9px] font-bold uppercase tracking-[0.12em] text-brand-700 sm:text-[10px]">🇪🇸 Spain · Barcelona</p>
+          <p className="truncate text-base font-extrabold leading-tight tracking-tight text-brand-800 sm:text-xl">5 days in Barcelona</p>
+          <p className="truncate text-[10px] text-slate-600 sm:text-xs">May 12 – 16 · 5 days</p>
         </div>
+        <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1.5 text-xs font-bold text-slate-800 ring-1 ring-slate-200">
+          <Download size={13} aria-hidden="true" />
+          <span className="hidden sm:inline">PDF</span>
+        </span>
       </div>
 
-      {/* Day strip */}
-      <div className="flex items-center gap-2 border-b-2 border-brand-100 px-3 py-3 sm:px-4">
-        <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full text-slate-400"><ChevronLeft size={18} /></span>
-        <div className="flex min-w-0 flex-1 gap-2 overflow-hidden">
-          {DAYS.map((d) => (
-            <span
-              key={d.n}
-              className={`min-w-[92px] flex-none rounded-xl border-2 px-3 py-1.5 ${
-                d.n === 2 ? "border-[#2b4142] bg-[#2b4142] text-white" : "border-slate-200 bg-white text-slate-700"
-              }`}
-            >
-              <span className={`block text-[10px] font-extrabold uppercase tracking-wider ${d.n === 2 ? "text-slate-300" : "text-slate-500"}`}>Day {d.n}</span>
-              <span className="block text-sm font-extrabold">{d.date}</span>
-            </span>
-          ))}
-        </div>
-        <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full text-[#2b4142]"><ChevronRight size={18} /></span>
-      </div>
-
-      <div className="grid gap-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-        <MiniMap />
-
-        {/* The plan */}
-        <div className="px-4 py-4 sm:px-5">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-brand-700">Day 2 · Gaudí & the Gothic Quarter</p>
-          <ol className="mt-3">
-            {STOPS.map((s, i) => (
-              <li key={s.name} className="flex gap-3">
-                <span className="flex flex-col items-center">
-                  <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-brand-600 text-xs font-extrabold text-white">{i + 1}</span>
-                  {i < STOPS.length - 1 && <span className="min-h-[12px] w-0.5 flex-1 bg-brand-200" />}
-                </span>
-                <div className={`min-w-0 ${i < STOPS.length - 1 ? "pb-3" : ""}`}>
-                  <p className="text-sm font-extrabold leading-snug text-slate-900">
-                    <span className="mr-1.5 font-bold text-slate-400 tabular-nums">{s.time}</span>
-                    {s.name}
-                  </p>
-                  <p className="text-[13px] text-slate-600">{s.note}</p>
-                </div>
-              </li>
+      {/* Phones: tabs, days, map, then the plan. Wider: the plan beside the map. */}
+      <div className="grid sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="min-w-0 bg-white/[0.88] px-3 pb-4 pt-1 sm:px-4">
+          {/* Section tabs */}
+          <div className="flex gap-1 overflow-hidden border-b border-slate-300 [mask-image:linear-gradient(to_right,black_85%,transparent)]">
+            {TABS.map((t, i) => (
+              <span
+                key={t}
+                className={`flex-none whitespace-nowrap border-b-[3px] px-2 py-2 text-[13px] font-bold ${
+                  i === 0 ? "border-coral-500 text-slate-900" : "border-transparent text-slate-500"
+                }`}
+              >
+                {t}
+              </span>
             ))}
-          </ol>
-          <div className="mt-4 flex items-center gap-3 rounded-2xl bg-brand-50 px-3 py-2.5">
-            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-brand-100 text-brand-700">
-              <Hotel size={18} aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[11px] font-extrabold uppercase tracking-wider text-brand-700">Tonight</p>
-              <p className="truncate text-sm font-extrabold text-slate-900">Hotel Casa Fuster · Conf. #BCN4821</p>
-            </div>
           </div>
+
+          {/* Day strip */}
+          <div className="glass mt-2.5 flex items-center gap-1.5 rounded-2xl p-1.5">
+            <span className="flex h-8 w-8 flex-none items-center justify-center rounded-lg border-2 border-slate-200 bg-white text-slate-800">
+              <ChevronLeft size={16} strokeWidth={2.5} />
+            </span>
+            <div className="flex min-w-0 flex-1 gap-1.5 overflow-hidden [mask-image:linear-gradient(to_right,black_80%,transparent)]">
+              {DAYS.map((d) => (
+                <span
+                  key={d.n}
+                  className={`min-w-[70px] flex-none rounded-xl border-2 px-2 py-1 ${
+                    d.n === 2 ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-900"
+                  }`}
+                >
+                  <span className={`block text-[9px] font-extrabold uppercase tracking-wider ${d.n === 2 ? "text-slate-300" : "text-slate-500"}`}>Day {d.n}</span>
+                  <span className="block text-xs font-extrabold">{d.date}</span>
+                  <span className={`block text-[10px] ${d.n === 2 ? "text-slate-300" : "text-slate-600"}`}>Barcelona</span>
+                </span>
+              ))}
+            </div>
+            <span className="flex h-8 w-8 flex-none items-center justify-center rounded-lg border-2 border-slate-200 bg-white text-slate-800">
+              <ChevronRight size={16} strokeWidth={2.5} />
+            </span>
+          </div>
+
+          {/* Map above the plan on phones */}
+          <div className="-mx-3 mt-3 sm:hidden">
+            <MiniMap />
+          </div>
+
+          <div className="px-0.5 pt-3">
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-brand-700 sm:text-[11px]">Day 2 of 5 · Tue, May 13 · Barcelona</p>
+            <p className="mt-0.5 text-lg font-extrabold leading-tight tracking-tight sm:text-xl">Gaudí & the Gothic Quarter</p>
+          </div>
+
+          {/* The plan */}
+          <div className="mt-3 border-b border-slate-300 pb-3">
+            <p className="mb-2.5 text-sm font-extrabold">The plan</p>
+            <ol>
+              {STOPS.map((s, i) => {
+                const last = i === STOPS.length - 1;
+                return (
+                  <li key={s.name} className="flex gap-2.5">
+                    <span className="flex flex-col items-center">
+                      <span
+                        className={`flex h-6 w-6 flex-none items-center justify-center rounded-full text-[11px] font-extrabold text-white ${
+                          s.done ? "bg-brand-600" : "bg-orchid-700"
+                        }`}
+                      >
+                        {s.done ? <Check size={13} strokeWidth={3} /> : i + 1}
+                      </span>
+                      {!last && <span className="min-h-[10px] w-0.5 flex-1 bg-orchid-200" />}
+                    </span>
+                    <div className={`min-w-0 flex-1 ${last ? "" : "pb-2.5"}`}>
+                      <p className={`text-[13px] font-extrabold leading-snug ${s.done ? "text-slate-500 line-through" : "text-slate-900"}`}>{s.name}</p>
+                      <p className="truncate text-[11px] text-slate-600">
+                        {s.address}
+                        {s.cost && <span className="font-semibold text-brand-800"> · ≈ {s.cost}</span>}
+                      </p>
+                      <p className="mt-0.5 flex gap-3 text-[11px] font-bold text-orchid-800">
+                        <span className="inline-flex items-center gap-0.5"><MapPin size={11} /> Directions</span>
+                        {s.book && <span className="inline-flex items-center gap-0.5"><Ticket size={11} /> Book</span>}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+
+          {/* Tonight */}
+          <div className="flex items-center gap-2.5 pt-3">
+            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-brand-100 text-brand-700">
+              <BedDouble size={17} aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-brand-700">Tonight</p>
+              <p className="truncate text-[13px] font-extrabold text-slate-900">Hotel Casa Fuster</p>
+              <p className="truncate text-[11px] text-slate-600">Passeig de Gràcia, 132</p>
+            </div>
+            <span className="flex-none rounded-lg px-2.5 py-1.5 text-xs font-bold text-brand-800 ring-1 ring-brand-200">Maps</span>
+          </div>
+        </div>
+
+        {/* Map beside the plan from sm up */}
+        <div className="hidden sm:block">
+          <MiniMap />
         </div>
       </div>
     </div>
   );
 }
 
-// A drawn map of the day's route (not a real map): sea, coastline, a dashed path and numbered pins
+// A drawn map of the day's route (not a real map): sea, streets, a dashed path, the trip map's
+// orange numbered pins and its dark hotel pin
 function MiniMap() {
   const path = STOPS.map((s, i) => `${i ? "L" : "M"}${s.x} ${s.y}`).join(" ");
   return (
-    <div className="relative min-h-[220px] border-b-2 border-brand-100 bg-[#eef6f2] sm:border-b-0 sm:border-r-2">
+    <div className="relative h-[200px] bg-[#f2efe9] sm:h-full sm:min-h-[220px]">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
         {/* Sea along the bottom right */}
-        <path d="M0 100 L0 96 C25 92 45 95 60 93 C75 91 88 80 100 70 L100 100 Z" fill="#bfe3ec" />
+        <path d="M0 100 L0 96 C25 92 45 95 60 93 C75 91 88 80 100 70 L100 100 Z" fill="#aad3df" />
         {/* Parks and blocks */}
-        <rect x="8" y="10" width="18" height="12" rx="3" fill="#d4ead9" />
-        <rect x="30" y="34" width="14" height="10" rx="3" fill="#e3ece9" />
-        <rect x="76" y="44" width="16" height="12" rx="3" fill="#d4ead9" />
-        <rect x="12" y="50" width="16" height="14" rx="3" fill="#e3ece9" />
+        <rect x="8" y="10" width="18" height="12" rx="2" fill="#cdebb0" />
+        <rect x="30" y="34" width="14" height="10" rx="2" fill="#e0dcd4" />
+        <rect x="76" y="44" width="16" height="12" rx="2" fill="#cdebb0" />
+        <rect x="12" y="50" width="16" height="14" rx="2" fill="#e0dcd4" />
         {/* Streets */}
-        <path d="M0 40 L100 28 M0 70 L100 52 M30 0 L46 100 M62 0 L74 100" stroke="#ffffff" strokeWidth="1.6" fill="none" />
+        <path d="M0 40 L100 28 M0 70 L100 52 M30 0 L46 100 M62 0 L74 100" stroke="#ffffff" strokeWidth="1.8" fill="none" />
       </svg>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
-        <path d={path} stroke={GOLD} strokeWidth="1.4" strokeDasharray="3 2.2" fill="none" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        <path d={path} stroke={PIN} strokeWidth="1.6" strokeDasharray="3 2.2" fill="none" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       </svg>
       {STOPS.map((s, i) => (
         <span
           key={s.name}
-          className="absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-brand-600 text-[11px] font-extrabold text-white shadow"
-          style={{ left: `${s.x}%`, top: `${s.y}%` }}
+          className="absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white/70 text-[11px] font-bold text-white shadow"
+          style={{ left: `${s.x}%`, top: `${s.y}%`, background: PIN }}
         >
           {i + 1}
         </span>
       ))}
-      <span className="absolute left-[30%] top-[22%] flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#ff9f16] text-[#1f3a40] shadow">
-        <Hotel size={14} />
+      <span className="absolute left-[30%] top-[22%] flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md border-2 border-white/70 bg-[#111827] text-white shadow">
+        <BedDouble size={13} />
       </span>
       <span className="absolute bottom-2 left-2 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-slate-600 shadow-sm">
         <MapPin size={11} className="mr-1 inline" aria-hidden="true" />5 stops · 6.2 km
@@ -432,7 +515,6 @@ function HowItWorks() {
 function FinalCta() {
   return (
     <section className="relative isolate overflow-hidden px-4 py-20 text-center sm:px-6 sm:py-28">
-      <div aria-hidden="true" className="pointer-events-none absolute -bottom-10 -left-16 -z-10 hidden aspect-[1231/1400] w-[18rem] rotate-[18deg] lg:block" style={{ ...maskOf("/illustrations/plane-sparkles-solid.png"), backgroundColor: CLOUD }} />
       <Sparkles size={28} className="mx-auto text-[#ff9f16]" aria-hidden="true" />
       <h2 className="mt-3 text-3xl sm:text-5xl">Where to next?</h2>
       <p className="mx-auto mt-3 max-w-xl text-lg text-[#44605e]">Tell us where you want to go. Your first plan takes about two minutes to start.</p>
