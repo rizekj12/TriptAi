@@ -4,9 +4,15 @@ import { Loader2, ShieldCheck, Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../utils/supabase";
 import { deleteMyAccount } from "../../utils/profile";
+import { APP_VERSION } from "../../utils/version";
 import { SectionHeading, fieldClass } from "./ProfileUI";
 
 const CONFIRM_WORD = "DELETE";
+
+// Which build this is, small and quiet, so testers can include it in bug reports (issue #88)
+function AppVersion() {
+  return <p className="text-center text-xs text-slate-400">TriptAi v{APP_VERSION}</p>;
+}
 
 // "Account": the privacy page, and deleting the account with everything in it (issue #137)
 export default function AccountSection() {
@@ -99,6 +105,8 @@ export default function AccountSection() {
           </form>
         )}
       </div>
+
+      <AppVersion />
     </div>
   );
 }
