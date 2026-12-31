@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, LayoutGrid } from "lucide-react";
 import Logo from "./Logo";
 import HomeCountryMenu from "./HomeCountryMenu";
 import ProfileMenu from "./ProfileMenu";
@@ -18,11 +18,17 @@ const cloudStyle = {
 };
 
 // Site header (white bar; on the dashboard a light aqua sky with clouds): TriptAi logo (links home) on the left; country setting,
-// calendar, notifications and profile on the right. On phones the calendar and notifications live in the bottom tab bar.
+// all trips, calendar, notifications and profile on the right. On phones the calendar and notifications live in the bottom tab bar.
 export default function AppHeader({ sticky = false, quizStyle = false }) {
   const headerClassName = quizStyle
     ? "sticky top-0 z-30 isolate bg-[linear-gradient(to_bottom,#cdeae8_0%,#cdeae8_45%,#ffffff_100%)]"
     : `${sticky ? "sticky top-0" : "relative"} z-20 glass-strong border-b border-white/60 text-slate-900 shadow-sm`;
+
+  const navLinkClassName = `group relative hidden items-center gap-2 px-3 py-2 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 sm:inline-flex ${
+    quizStyle
+      ? "nav-btn text-[#2b4142]"
+      : "rounded-xl bg-slate-100 text-slate-800 ring-1 ring-slate-200 hover:bg-slate-200"
+  }`;
 
   return (
     <header className={headerClassName}>
@@ -45,14 +51,11 @@ export default function AppHeader({ sticky = false, quizStyle = false }) {
 
         <div className="flex flex-none items-center gap-2 sm:gap-3">
           <HomeCountryMenu tone={quizStyle ? "quiz" : "dark"} />
-          <Link
-            to="/calendar"
-            className={`group relative hidden items-center gap-2 px-3 py-2 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 sm:inline-flex ${
-              quizStyle
-                ? "nav-btn text-[#2b4142]"
-                : "rounded-xl bg-slate-100 text-slate-800 ring-1 ring-slate-200 hover:bg-slate-200"
-            }`}
-          >
+          <Link to="/trips" className={navLinkClassName}>
+            <LayoutGrid size={16} />
+            All trips
+          </Link>
+          <Link to="/calendar" className={navLinkClassName}>
             <CalendarDays size={16} />
             Calendar
           </Link>
