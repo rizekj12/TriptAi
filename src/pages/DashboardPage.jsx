@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { Plus, Compass, Plane, History, ChevronRight } from "lucide-react";
+import { Plus, Compass, History, ChevronRight } from "lucide-react";
 import { useTrips } from "../hooks/useTrips";
 import { useTripList } from "../hooks/useTripList";
 import { tripName, tripCities, useHomeCountry } from "../utils/tripName";
@@ -11,7 +11,7 @@ import TripCardMenu from "../components/dashboard/TripCardMenu";
 import PdfErrorToast from "../components/dashboard/PdfErrorToast";
 import NextTripCard from "../components/dashboard/NextTripCard";
 import FirstTripHero from "../components/dashboard/FirstTripHero";
-import { TravelStats, TripIdeas, HeadingIcon } from "../components/dashboard/Sidebar";
+import { TravelStats, TripIdeas, HeadingIcon, SlimPlane } from "../components/dashboard/Sidebar";
 import { formatRange } from "../utils/calendar";
 import { describeTrips, tripBadge, travelStats, firstName, BADGE_TONES } from "../utils/dashboard";
 
@@ -80,7 +80,7 @@ export default function DashboardPage() {
             <section className="border-b-2 border-brand-100 py-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 text-xl font-extrabold">
-                  <HeadingIcon icon={Plane} />
+                  <HeadingIcon icon={SlimPlane} />
                   Upcoming trips
                   <span className="rounded-full bg-orchid-100 px-2.5 py-0.5 text-sm text-orchid-800">{upcoming.length}</span>
                 </h2>

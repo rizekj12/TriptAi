@@ -27,7 +27,7 @@ export default function TripHeader({ tripId, formData, days, viewer, crew, pdf }
         <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:gap-3">
           {viewer === "guest" ? (
             <Link to="/" className="flex items-center" aria-label="TriptAi home">
-              <Logo markClassName="h-9 w-9" textClassName="text-xl" />
+              <Logo className="h-9" alt="" />
             </Link>
           ) : (
             <Link

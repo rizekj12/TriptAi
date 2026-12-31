@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, SkipBack, SkipForward, Plus, CalendarDays, Plane } from "lucide-react";
+import { ChevronLeft, ChevronRight, SkipBack, SkipForward, Plus, CalendarDays } from "lucide-react";
 import AppHeader from "../components/AppHeader";
 import BottomTabBar from "../components/BottomTabBar";
 import TripThumb from "../components/dashboard/TripThumb";
-import { HeadingIcon } from "../components/dashboard/Sidebar";
+import { HeadingIcon, SlimPlane } from "../components/dashboard/Sidebar";
 import { useAuth } from "../context/AuthContext";
 import { tripName, tripCities, useHomeCountry } from "../utils/tripName";
 import { useTrips } from "../hooks/useTrips";
@@ -353,7 +353,7 @@ export default function CalendarPage() {
           {comingUp.length > 0 && (
             <section className={section}>
               <h2 className="flex items-center gap-2 text-lg font-extrabold">
-                <HeadingIcon icon={Plane} />
+                <HeadingIcon icon={SlimPlane} />
                 Coming up
               </h2>
               <ul className="mt-3">
