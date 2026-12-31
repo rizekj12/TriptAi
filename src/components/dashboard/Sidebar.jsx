@@ -6,6 +6,20 @@ import { FEATURED_DESTINATIONS } from "../../data/destinationImages";
 
 // Small round badge for a section heading: a solid white icon in a dark slate circle. Line-only
 // icons (like the history clock, which has no shape to fill) pass filled={false}.
+// A slim, solid airliner seen from above, tilted to fly up and right (lucide's Plane is an
+// outline icon and looks swollen when filled). Takes the same props as a lucide icon.
+export function SlimPlane({ size = 24, className = "" }) {
+  return (
+    <svg width={size} height={size} viewBox="2.5 2.5 19 19" className={className} aria-hidden="true" focusable="false">
+      <path
+        transform="rotate(45 12 12)"
+        fill="currentColor"
+        d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"
+      />
+    </svg>
+  );
+}
+
 export function HeadingIcon({ icon: Icon, filled = true }) {
   return (
     <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-[#2d625e]" aria-hidden="true">

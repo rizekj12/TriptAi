@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import pkg from "../../../package.json";
 
 const deleteMyAccount = vi.fn();
 const signOut = vi.fn();
@@ -25,6 +26,11 @@ describe("AccountSection", () => {
   beforeEach(() => {
     deleteMyAccount.mockReset();
     signOut.mockReset();
+  });
+
+  it("shows the app version from package.json (issue #88)", () => {
+    renderSection();
+    expect(screen.getByText(`TriptAi v${pkg.version}`)).toBeInTheDocument();
   });
 
   it("links to the privacy page", () => {

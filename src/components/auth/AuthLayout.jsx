@@ -3,20 +3,14 @@ import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import ScrapbookBackground from "./ScrapbookBackground";
+import Logo from "../Logo";
 
 // Shared shell for the sign-in, sign-up and password screens: a pale aqua sky with clouds, palms and
 // a hill (ScrapbookBackground), the logo in the top-left corner, a huge "Plan less. Go more." headline
-// on the left with a plane and a squiggle, and the slate form card on the right with the sun rising
+// on the left with a squiggle, and the slate form card on the right with the sun rising
 // behind it. On phones the headline shrinks and stacks above the card.
 export default function AuthLayout({ children, backHome = false }) {
-  const logo = (
-    <span className="flex items-center gap-2">
-      <span className="flex h-[48px] w-[48px] flex-none items-center justify-center rounded-full bg-white shadow-sm sm:h-[58px] sm:w-[58px]">
-        <img src="/illustrations/plane-mark-night.png" alt="" className="h-[32px] w-[32px] -rotate-45 object-contain sm:h-[38px] sm:w-[38px]" />
-      </span>
-      <img src="/illustrations/triptai-wordmark-day2.svg" alt="TriptAi" className="h-[46px] w-auto sm:h-[58px]" />
-    </span>
-  );
+  const logo = <Logo className="h-[46px] sm:h-[58px]" />;
 
   return (
     <div className="relative flex min-h-screen flex-col px-4 pb-16 pt-4 text-white sm:px-6 sm:pt-6 lg:px-[4vw]">
@@ -34,14 +28,14 @@ export default function AuthLayout({ children, backHome = false }) {
       </motion.div>
 
       <div className="flex flex-1 flex-col items-center justify-center gap-8 pt-6 lg:flex-row lg:items-center lg:justify-between lg:gap-[4vw] lg:pt-0">
-        {/* Headline with the plane between the lines and a squiggle under "more." */}
+        {/* Headline with a squiggle under "more." */}
         <motion.p
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.05 }}
           className="relative z-10 text-center font-[Arial,Helvetica,sans-serif] text-[clamp(52px,11vw,80px)] font-black leading-[0.9] tracking-[-0.05em] text-[#273b3e] lg:-mt-[6vh] lg:text-left lg:text-[min(13vw,calc((100vw-500px)/4.5),200px)]"
         >
-          <span className="block">Plan less.</span>
+          <span className="block">Plan <i className="font-normal italic">less</i>.</span>
           <span className="relative block">
             Go <span className="text-[#f2b45a]">more</span>.
             <svg
@@ -58,19 +52,6 @@ export default function AuthLayout({ children, backHome = false }) {
               />
             </svg>
           </span>
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute left-[53%] top-[38%] hidden aspect-[1231/1400] w-[0.5em] rotate-[44deg] lg:block"
-            style={{
-              WebkitMaskImage: "url(/illustrations/plane-sparkles-solid.png)",
-              maskImage: "url(/illustrations/plane-sparkles-solid.png)",
-              WebkitMaskSize: "contain",
-              maskSize: "contain",
-              WebkitMaskRepeat: "no-repeat",
-              maskRepeat: "no-repeat",
-              backgroundColor: "#4a605e",
-            }}
-          />
         </motion.p>
 
         {/* Form card, with the sun rising from behind its top edge */}

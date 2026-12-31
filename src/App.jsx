@@ -6,6 +6,7 @@ import ProfilePage from "./pages/ProfilePage";
 import NewTripPage from "./pages/NewTripPage";
 import TripPage from "./pages/TripPage";
 import CalendarPage from "./pages/CalendarPage";
+import AllTripsPage from "./pages/AllTripsPage";
 import JoinPage from "./pages/JoinPage";
 import GuestTripPage from "./pages/GuestTripPage";
 import NotificationsPage from "./pages/NotificationsPage";
@@ -40,6 +41,7 @@ export default function App() {
               <Route path="/new" element={<NewTripPage />} />
               <Route path="/drafts/:draftId" element={<NewTripPage />} />
               <Route path="/trip/:tripId" element={<TripPage />} />
+              <Route path="/trips" element={<AllTripsPage />} />
               <Route path="/calendar" element={<CalendarPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/profile" element={<ProfilePage />} />
