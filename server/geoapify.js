@@ -182,7 +182,7 @@ export async function staticMapImage(markers, apiKey, { width = 800, height = 42
       [
         `lonlat:${m.coords[1]},${m.coords[0]}`,
         "type:awesome",
-        `color:${encodeURIComponent(m.hotel ? "#111827" : "#7c3aed")}`,
+        `color:${encodeURIComponent(m.hotel ? "#e5870a" : "#44605e")}`,
         m.hotel ? "icon:hotel" : `text:${m.label}`,
         "size:large",
       ].join(";")
