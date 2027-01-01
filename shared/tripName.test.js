@@ -1,6 +1,6 @@
 // A trip in the traveler's own country is named after its cities, not the country
-import { test, expect } from "vitest";
-import { placeName, joinCities, tripName } from "./tripName.js";
+import { describe, test, expect } from "vitest";
+import { placeName, joinCities, tripName, fullPlace } from "./tripName.js";
 
 const US = "United States";
 
@@ -39,4 +39,23 @@ test("a home trip in the United States is named after its states", () => {
   expect(placeName({ country: US, cities: ["Miami, FL", "Somewhere"] }, US)).toBe("Miami, FL & Somewhere");
   // Abroad, the country as before
   expect(placeName({ country: US, cities: ["Pensacola, FL"] }, "Canada")).toBe(US);
+});
+
+describe("fullPlace", () => {
+  test("adds the state or region and the country", () => {
+    expect(fullPlace("Pensacola, FL", "United States")).toBe("Pensacola, Florida, United States");
+    expect(fullPlace("Miami", "United States", "Florida")).toBe("Miami, Florida, United States");
+    expect(fullPlace("New York", "United States", "New York")).toBe("New York, New York, United States");
+    expect(fullPlace("Barcelona", "Spain", "Catalonia")).toBe("Barcelona, Catalonia, Spain");
+  });
+
+  test("leaves out what's unknown or only repeats", () => {
+    expect(fullPlace("Tokyo", "Japan")).toBe("Tokyo, Japan");
+    expect(fullPlace("Berlin", "Germany", "Berlin")).toBe("Berlin, Germany");
+    expect(fullPlace("Madrid", "Spain", "Community of Madrid")).toBe("Madrid, Spain");
+    expect(fullPlace("Singapore", "Singapore")).toBe("Singapore");
+    expect(fullPlace("Paris, France", "France", "Ile-de-France")).toBe("Paris, Ile-de-France, France");
+    expect(fullPlace("Perth, WA", "Australia")).toBe("Perth, WA, Australia");
+    expect(fullPlace("Lisbon", "")).toBe("Lisbon");
+  });
 });

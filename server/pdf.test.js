@@ -47,6 +47,14 @@ describe("buildTripPdf", () => {
     for (const t of ["Your Japan Trip", "United UA 123", "MCO to HND", "FLIGHT-CODE-1", "HOTEL-CODE-1", "Arrival", "Senso-ji"]) expect(written).toContain(t);
   });
 
+  test("cities are listed with their state and country", async () => {
+    const trip = readyTrip();
+    trip.itinerary_data._form_data = { country: "United States", cities: [{ name: "Pensacola, FL" }, { name: "Austin, TX" }] };
+    const { written } = await build({ ...trip, foodSpots: { "Austin, TX": [{ name: "Tacos" }] } });
+    expect(written.filter((t) => t === "Pensacola, Florida, United States")).toHaveLength(2); // cover, stays
+    expect(written).toContain("AUSTIN, TEXAS, UNITED STATES");
+  });
+
   test("a normal day fits on one page", async () => {
     const day = { date: "Day 1", title: "Arrival", markers: ["s1", "s1", "s1", "s1"], notes: ["Bring cash.", "Buy a transit card."], rainyDayBackup: "Visit a museum.", hotel: { name: "Inn", address: "Ginza" } };
     const { pages } = await build(readyTrip({ days: [day] }));

@@ -30,15 +30,27 @@ async function rateLimitedFetchJson(url) {
 // Searched only within the trip's country when it's one we know: otherwise "San José, Costa
 // Rica" finds San Jose, California.
 export async function geocodeCity(city, country, apiKey) {
+  const result = await findCity(city, country, apiKey);
+  return result ? { lat: result.lat, lon: result.lon } : null;
+}
+
+// The state or region a city is in, in English ("Catalonia"), or null if there isn't one or the
+// lookup fails
+export async function cityState(city, country, apiKey) {
+  if (!city || !apiKey) return null;
+  const result = await findCity(city, country, apiKey, "&lang=en").catch(() => null);
+  return result?.state || null;
+}
+
+async function findCity(city, country, apiKey, options = "") {
   const text = [city, country].filter(Boolean).join(", ");
   const code = countryCode(country);
   const url =
     `${GEOCODE_URL}?text=${encodeURIComponent(text)}&type=city&format=json` +
     (code ? `&filter=countrycode:${code.toLowerCase()}` : "") +
-    `&apiKey=${apiKey}`;
+    `${options}&apiKey=${apiKey}`;
   const data = await rateLimitedFetchJson(url);
-  const result = data.results?.[0];
-  return result ? { lat: result.lat, lon: result.lon } : null;
+  return data.results?.[0] || null;
 }
 
 // Words that describe a kind of place rather than which one, and come and go between how

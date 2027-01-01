@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { staySummary } from "../shared/stays.js";
 import PDFDocument from "pdfkit";
-import { staticMapImage } from "./geoapify.js";
-import { placeName } from "../shared/tripName.js";
+import { cityState, staticMapImage } from "./geoapify.js";
+import { fullPlace, placeName, usState } from "../shared/tripName.js";
 
 const MAX_EVENTS = 10;
 const MAX_FOOD_SPOTS = 10;
@@ -111,7 +111,14 @@ export async function buildTripPdf(trip, { geoapifyKey, miles = false, homeCount
 
   // Fetch every day's map up front (rate-limited), so a slow map can't stall the PDF midway
   const dayData = days.map((day) => dayMarkers(day, spots));
-  const maps = await Promise.all(dayData.map(({ markers }) => staticMapImage(markers, geoapifyKey, MAP_SIZE)));
+  // Also each city's state or region, unless it's a US city that already names it ("Miami, FL")
+  const cityNames = [...new Set([...(form.cities || []).map((c) => c.name), ...Object.keys(foodSpots)].filter(Boolean))];
+  const hasState = (city) => country === "United States" && usState(city);
+  const [maps, states] = await Promise.all([
+    Promise.all(dayData.map(({ markers }) => staticMapImage(markers, geoapifyKey, MAP_SIZE))),
+    Promise.all(cityNames.map((city) => (hasState(city) ? null : cityState(city, country, geoapifyKey)))),
+  ]);
+  const place = (city) => fullPlace(city, country, states[cityNames.indexOf(city)]);
 
   const doc = new PDFDocument({
     size: "LETTER",
@@ -243,7 +250,9 @@ export async function buildTripPdf(trip, { geoapifyKey, miles = false, homeCount
   const cover = [
     eyebrow("Trip itinerary"),
     { text: name ? `Your ${name} Trip` : "Your Trip", font: "heading", size: 38, gap: 2 },
-    { text: cities.map((c) => c.name).join("  ·  "), font: "bold", size: 14, gap: 4 },
+    // A line per city, or one wrapped line when there are many
+    ...(cities.length > 4 ? [cities.map((c) => place(c.name)).join("  ·  ")] : [...new Set(cities.map((c) => place(c.name)))])
+      .map((text, i) => ({ text, font: "bold", size: cities.length > 4 ? 12 : 14, gap: i ? 1 : 4 })),
     { text: first && last && dots(`${formatDate(first)} – ${formatDate(last)}`, `${days.length} day${days.length === 1 ? "" : "s"}`), size: 11, color: COLORS.accent, gap: 3 },
   ].filter((l) => l.text);
   const coverTop = 136;
@@ -260,7 +269,7 @@ export async function buildTripPdf(trip, { geoapifyKey, miles = false, homeCount
     for (const c of cities) {
       const stay = c.homebaseType === "skip" || !c.homebaseType ? "No homebase set" : staySummary(c);
       card([
-        title(c.name),
+        title(place(c.name)),
         { text: stay, gap: 1 },
         detail(c.checkIn && c.checkOut && `${formatDate(c.checkIn)} – ${formatDate(c.checkOut)}`),
       ]);
@@ -401,7 +410,7 @@ export async function buildTripPdf(trip, { geoapifyKey, miles = false, homeCount
       ensureSpace(80);
       doc.moveDown(0.6);
     }
-    label(city);
+    label(place(city));
     doc.moveDown(0.4);
     const homebase = homebases[city];
     list.slice(0, MAX_FOOD_SPOTS).forEach((s, i) => {
