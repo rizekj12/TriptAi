@@ -467,7 +467,7 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
                 <button
                     onClick={() => onHome(formData)}
                     disabled={isGenerating}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full border-2 border-[#2b4142] px-5 text-sm font-bold text-[#2b4142] transition hover:bg-[#2b4142] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full border-2 border-[#2b4142] px-5 text-sm font-bold text-[#2b4142] transition hover:border-orchid-300 hover:text-orchid-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                     <Home size={16} />
                     Save & exit
