@@ -6,6 +6,7 @@ import { buildQuestions, GROUP_TITLES, perCity } from './chatQuestions';
 import { Choices } from './ChatAnswers';
 import { startIntakeChat, sendIntakeTurn, commentOnPick } from '../../utils/intakeChat';
 import { applyIntakeUpdates, MAX_CHAT_TEXT } from '../../../shared/intake.js';
+import FadeScroll from '../FadeScroll';
 import Logo, { LogoMark } from '../Logo';
 import { useProfile } from '../../hooks/useProfile';
 import { hasDetails } from '../../utils/reservations';
@@ -466,7 +467,7 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
                 <button
                     onClick={() => onHome(formData)}
                     disabled={isGenerating}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#2b4142] bg-[#2b4142] px-5 text-sm font-medium text-white shadow-sm transition hover:bg-[#44605e] disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full border-2 border-[#2b4142] px-5 text-sm font-bold text-[#2b4142] transition hover:bg-[#2b4142] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                 >
                     <Home size={16} />
                     Save & exit
@@ -568,15 +569,16 @@ export default function TripQuestionnaire({ onComplete, isGenerating, initialFor
                 message box for typing to the AI trip planner */}
             <div className="flex-none px-2.5 pb-2.5 sm:px-4 sm:pb-4">
                 <div className="flex max-h-[45dvh] w-full flex-col gap-2.5 sm:max-h-[55dvh] rounded-[28px] border border-slate-200 bg-white px-4 py-3.5 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.08)] sm:px-5 sm:py-4">
-                    <div className="min-h-0 overflow-y-auto">
+                    {/* Keyed by question, so each new card starts scrolled to the top */}
+                    <FadeScroll key={`${current.key}-${log.length}`}>
                         {typing ? (
                             <p className="flex min-h-[44px] items-center text-[15px] text-slate-400">TriptAi is typing…</p>
                         ) : onReview ? (
                             generateButton
                         ) : (
-                            <div key={`${current.key}-${log.length}`}>{current.render(ctx)}</div>
+                            <div>{current.render(ctx)}</div>
                         )}
-                    </div>
+                    </FadeScroll>
                     {chatError && (
                         <p role="alert" className="text-sm text-red-600">{chatError}</p>
                     )}
