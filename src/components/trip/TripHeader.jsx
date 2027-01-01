@@ -66,7 +66,7 @@ export default function TripHeader({ tripId, formData, days, viewer, crew, pdf }
               <button
                 onClick={pdf.download}
                 disabled={pdf.busy}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-sm font-bold bg-slate-100 text-slate-800 ring-1 ring-slate-200 transition hover:bg-slate-200 disabled:opacity-70"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border-2 border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 transition hover:border-orchid-300 disabled:opacity-60"
                 title="Save this itinerary as a PDF for offline use"
                 aria-label="Download PDF"
               >

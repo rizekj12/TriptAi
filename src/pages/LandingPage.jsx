@@ -295,7 +295,7 @@ function ItineraryPreview() {
           <p className="truncate text-base font-extrabold leading-tight tracking-tight text-brand-800 sm:text-xl">5 days in Barcelona</p>
           <p className="truncate text-[10px] text-slate-600 sm:text-xs">May 12 – 16 · 5 days</p>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1.5 text-xs font-bold text-slate-800 ring-1 ring-slate-200">
+        <span className="inline-flex items-center gap-1 rounded-lg border-2 border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-800">
           <Download size={13} aria-hidden="true" />
           <span className="hidden sm:inline">PDF</span>
         </span>

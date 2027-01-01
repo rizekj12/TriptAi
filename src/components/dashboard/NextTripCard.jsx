@@ -11,7 +11,8 @@ import { tripName, tripCities, useHomeCountry } from "../../utils/tripName";
 import { wavyCirclePath } from "../../utils/wavyCircle";
 
 // The countdown ring: a wavy circle (radius 62 around 72,72), filling clockwise from the top
-const WAVY_RING = wavyCirclePath({ r: 62, waves: 12, amp: 2.2, cx: 72, cy: 72 });
+const RING = { r: 62, waves: 12, amp: 2.2, cx: 72, cy: 72 };
+const WAVY_RING = wavyCirclePath(RING);
 
 // A loose, hand-drawn tick that spills past the edge of its circle
 function HandCheck() {
@@ -93,9 +94,7 @@ export default function NextTripCard({ entry, onDownloadPdf, downloading, isOwne
               <svg viewBox="0 0 144 144" className="h-full w-full drop-shadow-[0_4px_18px_rgba(0,0,0,.35)]" aria-hidden="true">
                 <path d={WAVY_RING} fill="rgba(2,6,23,.25)" stroke="rgba(255,255,255,.3)" strokeWidth="9" strokeLinejoin="round" />
                 <path
-                  d={WAVY_RING} pathLength="1" fill="none" stroke="#ff9f16" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round"
-                  strokeDasharray="1 1" strokeDashoffset={1 - progress}
-                  className="transition-[stroke-dashoffset] duration-1000 ease-out"
+                  d={wavyCirclePath({ ...RING, portion: progress })} fill="none" stroke="#ff9f16" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round"
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -191,7 +190,7 @@ export default function NextTripCard({ entry, onDownloadPdf, downloading, isOwne
               disabled={downloading}
               aria-label={downloading ? "Preparing PDF" : "Download PDF"}
               title={downloading ? "Preparing PDF…" : "Download PDF"}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-900 transition hover:bg-slate-200 disabled:opacity-60"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border-2 border-slate-200 bg-white text-slate-800 transition hover:border-orchid-300 disabled:opacity-60"
             >
               {downloading ? <Loader2 size={18} className="animate-spin" /> : <FileDown size={18} />}
             </button>

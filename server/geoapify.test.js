@@ -1,7 +1,7 @@
 // Locating the traveler's hotel or homebase (issue #35): saved coordinates first, then the
 // address, then (for hotels) the hotel's name. fetch is mocked.
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
-import { locateHomebase, geocodePlace, geocodeCity, sameName, foodPlacesNearby, foodPlaceDetails } from "./geoapify.js";
+import { locateHomebase, geocodePlace, geocodeCity, cityState, sameName, foodPlacesNearby, foodPlaceDetails } from "./geoapify.js";
 
 const answers = [];
 const fetchMock = vi.fn(async (url) => ({ json: async () => answers.shift()?.(url) ?? { results: [] } }));
@@ -167,5 +167,18 @@ describe("geocodeCity", () => {
     answers.push(() => ({ results: [] }));
     expect(await geocodeCity("Somewhere", "Atlantis", "key")).toBeNull();
     expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get("filter")).toBeNull();
+  });
+});
+
+describe("cityState", () => {
+  test("the state in English, or null when there isn't one or the lookup fails", async () => {
+    answers.push(() => ({ results: [{ state: "Catalonia" }] }));
+    expect(await cityState("Barcelona", "Spain", "key")).toBe("Catalonia");
+    expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get("lang")).toBe("en");
+    answers.push(() => ({ results: [] }));
+    expect(await cityState("Nowhere", "Spain", "key")).toBeNull();
+    answers.push(() => { throw new Error("offline"); });
+    expect(await cityState("Barcelona", "Spain", "key")).toBeNull();
+    expect(await cityState("Barcelona", "Spain", undefined)).toBeNull();
   });
 });

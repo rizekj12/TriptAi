@@ -33,6 +33,22 @@ export function usState(city) {
   return STATE_NAMES.has(tail.toLowerCase()) ? tail.replace(/\b\w/g, (c) => c.toUpperCase()) : null;
 }
 
+const plain = (s) => String(s || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+
+// A city with its state or region and country: "Pensacola, Florida, United States", "Barcelona,
+// Catalonia, Spain". `state` is for cities that don't name theirs. One that only repeats the
+// city or country is left out ("Berlin, Germany", "Singapore").
+export function fullPlace(city, country, state = null) {
+  const [name, ...rest] = String(city || "").split(",").map((p) => p.trim()).filter(Boolean);
+  if (!name) return country || "";
+  const tail = rest.filter((p) => plain(p) !== plain(country)).join(", ");
+  const region = (country === "United States" && usState(city)) || tail || state;
+  const repeats = !region || plain(region).includes(plain(name)) || plain(region) === plain(country);
+  // A US state is kept even when it repeats the city: "New York, New York, United States"
+  const keep = region && (!repeats || (country === "United States" && plain(region) !== plain(country)));
+  return [name, keep && region, plain(name) !== plain(country) && country].filter(Boolean).join(", ");
+}
+
 // A home trip in the United States is named after its states ("Florida", "Florida & Georgia")
 // when every city names one; otherwise after its cities.
 export function placeName({ country, cities = [] }, homeCountry) {

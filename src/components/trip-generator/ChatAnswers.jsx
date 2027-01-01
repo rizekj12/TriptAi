@@ -34,8 +34,14 @@ export function AnswerCard({ children, label }) {
     );
 }
 
+// Pinned to the bottom of the card, so Send / Done stays in view while the fields scroll
+// (issue #185). data-pinned tells FadeScroll to fade out above it.
 function Actions({ children }) {
-    return <div className="flex flex-wrap items-center justify-end gap-2">{children}</div>;
+    return (
+        <div data-pinned className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 bg-white pt-1">
+            {children}
+        </div>
+    );
 }
 
 export function SendButton({ disabled, children = 'Send', type = 'submit', onClick }) {
