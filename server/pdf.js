@@ -229,11 +229,11 @@ export async function buildTripPdf(trip, { geoapifyKey, miles = false, homeCount
     };
     wave(doc.save().moveTo(0, 0).lineTo(W, 0)).closePath().clip();
     doc.rect(0, 0, W, height + 10).fill(COLORS.sky);
-    for (const [x, y, r] of [[500, 92, 34], [540, 72, 46], [590, 88, 40], [625, 100, 34], [-8, height - 34, 38], [36, height - 20, 34], [80, height - 6, 26]])
+    for (const [x, y, r] of [[462, 88, 24], [500, 70, 36], [548, 80, 28], [-8, height - 34, 38], [36, height - 20, 34], [80, height - 6, 26]])
       doc.circle(x, y, r).fill(COLORS.cloud);
-    doc.rect(466, 92, 180, 34).fill(COLORS.cloud);
+    doc.roundedRect(424, 78, 160, 38, 19).fill(COLORS.cloud); // the right cloud's rounded base
     doc.restore();
-    wave(doc.moveTo(W, height + 5 * Math.sin(Math.PI * 14))).lineWidth(3).stroke(COLORS.gold);
+    wave(doc.moveTo(W, height + 5 * Math.sin(Math.PI * 14))).lineWidth(1.5).stroke(COLORS.gold);
   };
 
   // ---- Cover
